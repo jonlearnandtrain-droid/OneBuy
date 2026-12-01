@@ -5,9 +5,9 @@ A 2-day team project to build an app from scratch with AI.
 ## Team
 
 - Jon
-- _Teammate 2_
-- _Teammate 3_
-- _Teammate 4_
+- Darren
+- James
+- Rob
 
 ## About the app
 
