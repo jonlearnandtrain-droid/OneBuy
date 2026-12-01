@@ -25,3 +25,5 @@ cd OneBuy
 - Pull before you start: `git pull`
 - Commit small, finished pieces of work with a clear message
 - Pull again, then push: `git pull --rebase && git push`
+
+## Testing commits again in vscode
