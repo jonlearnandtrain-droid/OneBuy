@@ -587,6 +587,66 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual([e["at"] for e in events], sorted(e["at"] for e in events))
         self.assertGreater(len(metrics.summary()["by_month"]), 1)
 
+    # ----- withdraw a request (Apple "Agency") -----
+
+    def test_requester_can_withdraw_during_approval(self):
+        rid = self.raise_request(150_000, 2)  # Sam -> Chris -> Leo
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        workflow.withdraw(rid, self.users["Alex Engineer"], "Found a cheaper option")
+        self.assertEqual(self.status(rid), workflow.WITHDRAWN)
+        approvals = workflow.get_request(rid)[1]
+        self.assertEqual([a["decision"] for a in approvals], ["approved", "not needed", "not needed"])
+        # Who approved it, and who was next, are told; later approvers aren't
+        self.assertIn("Withdrawn by the requester. No action needed. Reason: Found a cheaper option",
+                      self.inbox("Sam Senior")[-1])
+        self.assertIn("Withdrawn", self.inbox("Chris Chief")[-1])
+        self.assertFalse([m for m in self.inbox("Leo Finance") if "Withdrawn" in m])
+        self.assertEqual(workflow.waiting_for(self.users["Chris Chief"]), [])
+        events = workflow.get_request(rid)[2]
+        self.assertEqual(events[-1]["action"], "Withdrawn by requester")
+
+    def test_only_the_requester_can_withdraw(self):
+        rid = self.raise_request(100)
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.withdraw(rid, self.users["Sam Senior"])
+        self.assertEqual(self.status(rid), workflow.AWAITING_LINE_MANAGER)
+
+    def test_withdraw_awaiting_order_tells_procurement(self):
+        rid = self.raise_request(5000)
+        self.approve_fully(rid)
+        self.assertEqual(self.status(rid), workflow.AWAITING_ORDER)
+        workflow.withdraw(rid, self.users["Alex Engineer"])
+        self.assertIn("No action needed.", self.inbox("Priya Procurement")[-1])
+        self.assertEqual(workflow.waiting_for(self.users["Priya Procurement"]), [])
+
+    def test_cannot_withdraw_once_ordered_or_closed(self):
+        rid = self.raise_request(5000)
+        self.approve_fully(rid)
+        workflow.advance(rid, self.users["Priya Procurement"], po_number="PO-1")
+        with self.assertRaisesRegex(workflow.WorkflowError, "contact procurement"):
+            workflow.withdraw(rid, self.users["Alex Engineer"])
+        rid2 = self.raise_request(100)
+        workflow.decide(rid2, self.users["Sam Senior"], "rejected", "No")
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.withdraw(rid2, self.users["Alex Engineer"])
+        rid3 = self.raise_request(100)
+        workflow.withdraw(rid3, self.users["Alex Engineer"])
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.withdraw(rid3, self.users["Alex Engineer"])
+
+    def test_can_withdraw_after_being_sent_back(self):
+        rid = self.raise_request(100)
+        workflow.decide(rid, self.users["Sam Senior"], "returned", "Wrong item")
+        workflow.withdraw(rid, self.users["Alex Engineer"])
+        self.assertEqual(self.status(rid), workflow.WITHDRAWN)
+
+    def test_withdrawn_left_out_of_spend(self):
+        rid = self.raise_request(300)
+        workflow.withdraw(rid, self.users["Alex Engineer"])
+        m = metrics.summary()
+        self.assertEqual((m["withdrawn_count"], m["by_line_type"]), (1, []))
+        self.assertEqual([b["label"] for b in m["by_status"]], [workflow.WITHDRAWN])
+
     # ----- R13: metrics -----
 
     def approve_fully(self, rid):

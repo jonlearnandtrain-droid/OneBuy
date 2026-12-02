@@ -62,7 +62,7 @@
 </div>
 
 <div class="grid gap-6 lg:grid-cols-2">
-  {{ bar_list("Requests by status", "All {} requests, inc VAT. {} rejected.".format(m.total_requests, m.rejected_count),
+  {{ bar_list("Requests by status", "All {} requests, inc VAT. {} rejected, {} withdrawn.".format(m.total_requests, m.rejected_count, m.withdrawn_count),
               m.by_status, "requests", "") }}
 
   <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
@@ -87,9 +87,9 @@
 
   {{ bar_list("Approved spend by cost centre", "Fully approved requests, inc VAT.",
               m.by_cost_centre, "requests", "Nothing approved yet.") }}
-  {{ bar_list("Spend by line type", "All lines except rejected requests, ex VAT.",
+  {{ bar_list("Spend by line type", "All lines except rejected or withdrawn requests, ex VAT.",
               m.by_line_type, "units", "No lines yet.") }}
-  {{ bar_list("Top 5 items", "By value, all lines except rejected requests, ex VAT.",
+  {{ bar_list("Top 5 items", "By value, all lines except rejected or withdrawn requests, ex VAT.",
               m.top_items, "units", "No lines yet.") }}
   {{ bar_list("Top suppliers", "Ordered by procurement, inc VAT.",
               m.top_suppliers, "orders", "No orders with a supplier name yet.") }}

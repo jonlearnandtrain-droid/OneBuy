@@ -24,8 +24,11 @@ APPROVED_SELF_PURCHASE = "Approved to self-purchase"
 BOUGHT = "Bought and received"
 REJECTED = "Rejected"
 RETURNED = "Returned for changes"   # R3: sent back to the requester to edit
+WITHDRAWN = "Withdrawn"             # the requester no longer needs it
 
-CLOSED_STATUSES = {DELIVERED, BOUGHT, REJECTED}
+CLOSED_STATUSES = {DELIVERED, BOUGHT, REJECTED, WITHDRAWN}
+# Not spent: left out of spend figures and fraud checks
+NOT_SPENT = (REJECTED, WITHDRAWN)
 
 # Approval step types, and the status a request has while waiting for each
 LINE_MANAGER = "line_manager"
@@ -510,6 +513,55 @@ def decide(request_id, user_id, decision, comment=""):
         )
         _announce(conn, request_id, new_status, comment)
     return new_status
+
+
+# ---------- withdraw (Apple "Agency": let people undo a mistake) ----------
+
+# A request can be withdrawn until it's ordered or bought. After that money has
+# been spent, and it would need cancelling with the supplier instead.
+WITHDRAWABLE = set(STEP_STATUS.values()) | {RETURNED, AWAITING_ORDER, APPROVED_SELF_PURCHASE}
+
+
+def can_withdraw(req, user):
+    return req["requester_id"] == user["id"] and req["status"] in WITHDRAWABLE
+
+
+def withdraw(request_id, user_id, reason=""):
+    """The requester withdraws their own request. Anyone who has approved it,
+    or was about to, is told (and procurement, if it was waiting to order)."""
+    reason = (reason or "").strip()
+    with get_conn() as conn:
+        req = conn.execute("SELECT * FROM requests WHERE id = ?", (request_id,)).fetchone()
+        if req is None:
+            raise WorkflowError("Request not found")
+        if req["requester_id"] != user_id:
+            raise WorkflowError("Only the person who raised this request can withdraw it")
+        if req["status"] not in WITHDRAWABLE:
+            raise WorkflowError(
+                "This request can't be withdrawn now. Once it's ordered or bought, "
+                "please contact procurement or your line manager.")
+        told = [r["approver_id"] for r in conn.execute(
+            """SELECT approver_id FROM approvals WHERE request_id = ?
+               AND (decision = 'approved' OR step_order = (SELECT MIN(step_order)
+                    FROM approvals WHERE request_id = ? AND decision = 'pending'))
+               ORDER BY step_order""", (request_id, request_id))]
+        if req["status"] == AWAITING_ORDER:
+            told += _users_with_role(conn, "Procurement")
+        conn.execute("""UPDATE approvals SET decision = 'not needed'
+                        WHERE request_id = ? AND decision = 'pending'""", (request_id,))
+        conn.execute("UPDATE requests SET status = ? WHERE id = ?", (WITHDRAWN, request_id))
+        conn.execute(
+            """INSERT INTO events (request_id, user_id, action, from_status,
+                   to_status, note) VALUES (?, ?, 'Withdrawn by requester', ?, ?, ?)""",
+            (request_id, user_id, req["status"], WITHDRAWN, reason))
+        told = list(dict.fromkeys(i for i in told if i != user_id))
+        if told:
+            notifier.notify(
+                conn, request_id, told,
+                "{} {} (£{:,.2f})".format(req["reference"], req["title"], req["total_pence"] / 100),
+                "Withdrawn by the requester. No action needed." +
+                (" Reason: {}".format(reason) if reason else ""))
+    return WITHDRAWN
 
 
 # ---------- after approval: ordering, receiving, delivery ----------

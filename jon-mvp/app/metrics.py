@@ -16,7 +16,7 @@ COMMITTED = [workflow.AWAITING_ORDER, workflow.ORDERED, workflow.RECEIVED_AT_OFF
 IN_APPROVAL = [workflow.AWAITING_LINE_MANAGER, workflow.AWAITING_BUSINESS_UNIT,
                workflow.AWAITING_FINANCE, workflow.RETURNED]
 # The order statuses are shown in, following the journey of a request
-STATUS_ORDER = IN_APPROVAL + COMMITTED + [workflow.REJECTED]
+STATUS_ORDER = IN_APPROVAL + COMMITTED + [workflow.REJECTED, workflow.WITHDRAWN]
 
 APPROVED_STATUSES = (workflow.AWAITING_ORDER, workflow.APPROVED_SELF_PURCHASE)
 FINISHED_STATUSES = (workflow.DELIVERED, workflow.BOUGHT)
@@ -65,7 +65,7 @@ def summary():
         requests = conn.execute("SELECT * FROM requests").fetchall()
         lines = conn.execute(
             """SELECT l.* FROM request_lines l JOIN requests r ON r.id = l.request_id
-               WHERE r.status != ?""", (workflow.REJECTED,)).fetchall()
+               WHERE r.status NOT IN (?, ?)""", workflow.NOT_SPENT).fetchall()
         events = conn.execute(
             "SELECT request_id, to_status, at FROM events ORDER BY id").fetchall()
 
@@ -101,7 +101,7 @@ def summary():
                    "pct": round(100 * p / biggest_month) if biggest_month else 0}
                   for k, c, p in months]
 
-    # ----- lines: by type and top items (ex VAT, not rejected) -----
+    # ----- lines: by type and top items (ex VAT, not rejected or withdrawn) -----
     def group_lines(key):
         groups = OrderedDict()
         for l in lines:
@@ -135,6 +135,7 @@ def summary():
         "in_approval_count": len(in_approval),
         "in_approval_pence": sum(r["total_pence"] for r in in_approval),
         "rejected_count": len([r for r in requests if r["status"] == workflow.REJECTED]),
+        "withdrawn_count": len([r for r in requests if r["status"] == workflow.WITHDRAWN]),
         "avg_days_to_approve": _average(to_approve),
         "approved_sample": len(to_approve),
         "avg_days_to_deliver": _average(to_deliver),

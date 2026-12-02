@@ -78,7 +78,7 @@ def check(conn, request_id):
     window = timedelta(days=config.FRAUD_SPLIT_DAYS)
     others = conn.execute(
         """SELECT * FROM requests WHERE requester_id = ? AND id != ?
-           AND status != 'Rejected'""", (req["requester_id"], request_id)).fetchall()
+           AND status NOT IN ('Rejected', 'Withdrawn')""", (req["requester_id"], request_id)).fetchall()
     items = {r["item_name"].strip().lower(): r["item_name"] for r in conn.execute(
         "SELECT item_name FROM request_lines WHERE request_id = ?", (request_id,))}
     for key, item in items.items():

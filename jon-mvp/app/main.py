@@ -33,6 +33,7 @@ def pence(amount):
 
 STATUS_COLOURS = {
     workflow.REJECTED: "bg-rose-100 text-rose-800",
+    workflow.WITHDRAWN: "bg-slate-200 text-slate-700",
     workflow.RETURNED: "bg-orange-100 text-orange-800",
     workflow.DELIVERED: "bg-emerald-100 text-emerald-800",
     workflow.BOUGHT: "bg-emerald-100 text-emerald-800",
@@ -281,6 +282,8 @@ def done_message(done, req, current_step, action):
         return "Approved. That was the last approval, so {} can now buy it.".format(req["requester_name"])
     if done == "rejected":
         return "Rejected. {} has been told why.".format(req["requester_name"])
+    if done == "withdrawn":
+        return "Withdrawn. Anyone who had approved it, or was about to, has been told."
     if done == "returned":
         return "Sent back to {} for changes.".format(req["requester_name"])
     if done == "updated":
@@ -309,6 +312,7 @@ def request_detail(request: Request, request_id: int, error: str = "", done: str
         "kind_labels": attachments.KIND_LABELS,
         "action": action,
         "can_act": workflow.can_do(action, req, current_user(request)),
+        "can_withdraw": workflow.can_withdraw(req, me),
         "req": req,
         "approvals": approvals,
         "events": events,
@@ -328,6 +332,16 @@ def decide(request: Request, request_id: int,
     except workflow.WorkflowError as e:
         return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
     return RedirectResponse(url + "?done=" + decision, status_code=303)
+
+
+@app.post("/requests/{request_id}/withdraw")
+def withdraw(request: Request, request_id: int, reason: str = Form("")):
+    url = "/requests/{}".format(request_id)
+    try:
+        workflow.withdraw(request_id, current_user(request)["id"], reason)
+    except workflow.WorkflowError as e:
+        return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
+    return RedirectResponse(url + "?done=withdrawn", status_code=303)
 
 
 @app.post("/requests/{request_id}/advance")

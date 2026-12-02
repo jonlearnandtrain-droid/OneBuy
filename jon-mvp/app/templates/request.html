@@ -140,6 +140,30 @@
   {% endif %}
 {% endif %}
 
+{% if req.status == "Withdrawn" %}
+  {% set w = events | selectattr("action", "equalto", "Withdrawn by requester") | list | last %}
+  <div class="mb-6 rounded-lg bg-slate-100 border border-slate-200 px-4 py-3 text-sm text-slate-700">
+    <strong>Withdrawn</strong> by {{ req.requester_name }}{% if w %}, {{ w.at | when }}{% endif %}.
+    {% if w and w.note %}Reason: “{{ w.note }}”{% endif %} No further action is needed.
+  </div>
+{% endif %}
+
+{% if can_withdraw %}
+  {# Apple "Agency": the requester can undo a request they no longer need #}
+  <details class="mb-6 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm">
+    <summary class="cursor-pointer text-slate-600 hover:text-slate-900">No longer need this? <span class="underline">Withdraw the request</span></summary>
+    <form method="post" action="/requests/{{ req.id }}/withdraw" class="mt-3">
+      <label class="block">
+        <span class="font-medium">Reason <span class="font-normal text-slate-500">(optional, shown to approvers)</span></span>
+        <input name="reason" placeholder="e.g. Found a spare one in the office"
+               class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
+      </label>
+      <button onclick="return confirm('Withdraw this request?\n\nIt will be closed for good and approvers will be told. To buy it later, you\'ll need to raise a new request.');"
+              class="mt-3 px-4 py-2 rounded-lg bg-white border border-slate-400 text-slate-800 hover:bg-slate-50">Withdraw request</button>
+    </form>
+  </details>
+{% endif %}
+
 <div class="grid gap-6 md:grid-cols-3">
   <section class="md:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
     <h2 class="font-semibold mb-4">Details</h2>
