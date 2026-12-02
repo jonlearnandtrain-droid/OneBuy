@@ -65,7 +65,7 @@
 <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
 {% endif %}
 
-<form id="request-form" method="post"
+<form id="request-form" method="post" enctype="multipart/form-data"
       action="{% if edit_req %}/requests/{{ edit_req.req.id }}/resubmit{% else %}/requests{% endif %}"
       class="space-y-6">
 
@@ -98,6 +98,28 @@
             class="mt-4 px-4 py-2 rounded-lg border border-dashed border-indigo-400 text-indigo-700 hover:bg-indigo-50 text-sm font-medium">
       + Add another item
     </button>
+  </section>
+
+  <!-- 3. Supplier quote (R7) -->
+  <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+    <h2 class="font-semibold mb-1">3. Supplier quote <span class="font-normal text-slate-500">(optional)</span></h2>
+    <p class="text-sm text-slate-500 mb-4">Attach the supplier's quote so procurement knows exactly what to buy.
+      {{ upload.types }} files, up to {{ upload.max_mb }} MB each, {{ upload.max_files }} files per request.</p>
+    {% if edit_req and edit_req.attachments %}
+    <ul class="mb-4 divide-y divide-slate-100 border border-slate-200 rounded-lg text-sm">
+      {% for a in edit_req.attachments %}
+      <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+        <a href="/attachments/{{ a.id }}" class="text-indigo-700 hover:underline break-all">📎&#xFE0E; {{ a.original_name }}</a>
+        <label class="flex items-center gap-2 text-slate-600">
+          <input type="checkbox" name="remove_attachment" value="{{ a.id }}" class="rounded border-slate-300"> Remove
+        </label>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <input type="file" name="quotes" multiple accept="{{ upload.accept }}"
+           class="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:text-indigo-700 hover:file:bg-indigo-100">
+    {% if error %}<p class="mt-2 text-xs text-rose-700">If you'd chosen files, please choose them again (browsers clear them when a form has a problem).</p>{% endif %}
   </section>
 
   <!-- 3. Total and submit -->

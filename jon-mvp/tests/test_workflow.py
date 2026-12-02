@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app import db, notifier, workflow
+from app import attachments, config, db, notifier, workflow
 from app.workflow import BUSINESS_UNIT, FINANCE, LINE_MANAGER, plan_route
 
 
@@ -74,12 +74,17 @@ class DecisionTests(unittest.TestCase):
         self.original_log = notifier.LOG_PATH
         self.log_path = self.db_path.with_suffix(".log")
         notifier.LOG_PATH = self.log_path
+        self.original_uploads = db.UPLOAD_DIR
+        db.UPLOAD_DIR = Path(tempfile.mkdtemp())
         db.init_db()
         with db.get_conn() as conn:
             self.users = {r["name"]: r["id"]
                           for r in conn.execute("SELECT id, name FROM users")}
 
     def tearDown(self):
+        import shutil
+        shutil.rmtree(str(db.UPLOAD_DIR), ignore_errors=True)
+        db.UPLOAD_DIR = self.original_uploads
         db.DB_PATH = self.original_path
         notifier.LOG_PATH = self.original_log
         self.db_path.unlink()
@@ -92,7 +97,7 @@ class DecisionTests(unittest.TestCase):
                 "SELECT message FROM notifications WHERE to_user_id = ? ORDER BY id",
                 (self.users[name],))]
 
-    def raise_request(self, price, qty=1, requester="Alex Engineer", lines=None):
+    def raise_request(self, price, qty=1, requester="Alex Engineer", lines=None, files=None):
         """Raise a request with one line (or the given lines)."""
         if lines is None:
             lines = [{"line_type": "Hardware", "item_name": "Thing",
@@ -101,7 +106,7 @@ class DecisionTests(unittest.TestCase):
             self.users[requester],
             {"title": "Test request", "cost_centre": "INF-001",
              "justification": "Needed"},
-            lines)
+            lines, files)
 
     def route(self, request_id):
         """The approvers' names in order."""
@@ -395,6 +400,96 @@ class DecisionTests(unittest.TestCase):
                                                      "Request VAT (£)",
                                                      "Request total inc VAT (£)")],
                          ["1000.00", "200.00", "1200.00"])
+
+    # ----- R7: attach the supplier quote -----
+
+    PDF = b"%PDF-1.4 pretend quote"
+
+    def stored_files(self):
+        return sorted(f.name for f in db.UPLOAD_DIR.iterdir())
+
+    def test_quote_is_saved_with_a_random_name(self):
+        rid = self.raise_request(500, files=[("Dell quote.pdf", self.PDF)])
+        [att] = attachments.list_for(rid)
+        self.assertEqual(att["original_name"], "Dell quote.pdf")
+        self.assertEqual(att["uploaded_by_name"], "Alex Engineer")
+        self.assertEqual(self.stored_files(), [att["stored_name"]])
+        self.assertNotIn("Dell", att["stored_name"])
+        row, path, content_type = attachments.get(att["id"])
+        self.assertEqual(path.read_bytes(), self.PDF)
+        self.assertEqual(content_type, "application/pdf")
+        actions = [e["action"] for e in workflow.get_request(rid)[2]]
+        self.assertIn("Supplier quote attached", actions)
+
+    def test_quote_is_optional_and_empty_file_box_is_ignored(self):
+        rid = self.raise_request(500, files=[("", b"")])
+        self.assertEqual(attachments.list_for(rid), [])
+
+    def test_wrong_file_type_is_rejected_and_nothing_is_saved(self):
+        with self.assertRaises(workflow.ValidationError):
+            self.raise_request(500, files=[("setup.exe", b"MZ...")])
+        self.assertEqual(workflow.list_requests(), [])
+        self.assertEqual(self.stored_files(), [])
+
+    def test_renamed_file_is_rejected(self):
+        with self.assertRaises(workflow.ValidationError) as e:
+            self.raise_request(500, files=[("quote.pdf", b"MZ really a program")])
+        self.assertIn("doesn't look like a real PDF", str(e.exception))
+
+    def test_office_and_image_files_are_accepted(self):
+        rid = self.raise_request(500, files=[
+            ("q.docx", b"PK\x03\x04..."), ("q.xls", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1..."),
+            ("photo.JPG", b"\xff\xd8\xff...")])
+        self.assertEqual(len(attachments.list_for(rid)), 3)
+
+    def test_file_over_size_limit_is_rejected(self):
+        big = self.PDF + b"0" * attachments.max_bytes()
+        with self.assertRaises(workflow.ValidationError) as e:
+            self.raise_request(500, files=[("big.pdf", big)])
+        self.assertIn("too big", str(e.exception))
+
+    def test_too_many_files_is_rejected(self):
+        files = [("q{}.pdf".format(i), self.PDF) for i in range(config.MAX_ATTACHMENTS + 1)]
+        with self.assertRaises(workflow.ValidationError):
+            self.raise_request(500, files=files)
+
+    def test_folder_names_are_stripped_from_file_names(self):
+        rid = self.raise_request(500, files=[("../../etc/quote.pdf", self.PDF),
+                                             ("C:\\Users\\me\\q2.pdf", self.PDF)])
+        self.assertEqual([a["original_name"] for a in attachments.list_for(rid)],
+                         ["quote.pdf", "q2.pdf"])
+        self.assertEqual(len(self.stored_files()), 2)  # both inside the uploads folder
+
+    def test_resubmit_can_replace_the_quote(self):
+        rid = self.raise_request(500, files=[("old.pdf", self.PDF)])
+        [old] = attachments.list_for(rid)
+        workflow.decide(rid, self.users["Sam Senior"], "returned", "Wrong quote")
+        workflow.resubmit(rid, self.users["Alex Engineer"],
+                          {"title": "T", "cost_centre": "X", "justification": "Y"},
+                          [{"line_type": "Other", "item_name": "Z", "unit_price": "500",
+                            "quantity": "1"}],
+                          files=[("new.pdf", self.PDF)], remove_ids=[old["id"]])
+        [new] = attachments.list_for(rid)
+        self.assertEqual(new["original_name"], "new.pdf")
+        self.assertEqual(self.stored_files(), [new["stored_name"]])  # old file deleted
+        actions = [e["action"] for e in workflow.get_request(rid)[2]]
+        self.assertIn("Supplier quote removed", actions)
+
+    def test_resubmit_cannot_remove_another_requests_file(self):
+        other = self.raise_request(500, requester="Sam Senior", files=[("theirs.pdf", self.PDF)])
+        [theirs] = attachments.list_for(other)
+        rid = self.raise_request(500)
+        workflow.decide(rid, self.users["Sam Senior"], "returned", "Fix it")
+        workflow.resubmit(rid, self.users["Alex Engineer"],
+                          {"title": "T", "cost_centre": "X", "justification": "Y"},
+                          [{"line_type": "Other", "item_name": "Z", "unit_price": "500",
+                            "quantity": "1"}], remove_ids=[theirs["id"]])
+        self.assertEqual(len(attachments.list_for(other)), 1)
+
+    def test_reset_deletes_uploaded_files(self):
+        self.raise_request(500, files=[("q.pdf", self.PDF)])
+        db.reset_demo_data()
+        self.assertEqual(self.stored_files(), [])
 
     # ----- sample data -----
 

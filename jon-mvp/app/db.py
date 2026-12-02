@@ -3,6 +3,7 @@ import sqlite3
 from pathlib import Path
 
 DB_PATH = Path(__file__).resolve().parent.parent / "onebuy.db"
+UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"  # R7: attached files
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -56,6 +57,17 @@ CREATE TABLE IF NOT EXISTS approvals (
     decided_at           TEXT
 );
 
+CREATE TABLE IF NOT EXISTS attachments (
+    id            INTEGER PRIMARY KEY,
+    request_id    INTEGER NOT NULL REFERENCES requests(id),
+    kind          TEXT NOT NULL,          -- 'quote' (R7)
+    original_name TEXT NOT NULL,          -- shown to people
+    stored_name   TEXT NOT NULL UNIQUE,   -- random name in the uploads folder
+    size_bytes    INTEGER NOT NULL,
+    uploaded_by   INTEGER NOT NULL REFERENCES users(id),
+    uploaded_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS events (
     id          INTEGER PRIMARY KEY,
     request_id  INTEGER NOT NULL REFERENCES requests(id),
@@ -94,7 +106,7 @@ DEMO_USERS = [
     ("Gus Goods-in", "Goods-in", "Sam Senior"),
 ]
 
-ALL_TABLES = ["notifications", "events", "approvals", "request_lines",
+ALL_TABLES = ["attachments", "notifications", "events", "approvals", "request_lines",
               "requests", "users"]
 
 
@@ -140,18 +152,28 @@ def init_db():
             for table in ALL_TABLES:
                 conn.execute("DROP TABLE IF EXISTS {}".format(table))
             conn.execute("PRAGMA foreign_keys = ON")
+            clear_uploads()
         conn.executescript(SCHEMA)
         seed_users(conn)
 
 
+def clear_uploads():
+    """Delete every attached file (demo resets only)."""
+    if UPLOAD_DIR.is_dir():
+        for f in UPLOAD_DIR.iterdir():
+            if f.is_file():
+                f.unlink()
+
+
 def reset_demo_data():
-    """Delete all requests, approvals, timeline and notifications (keeps users).
+    """Delete all requests, approvals, files, timeline and notifications (keeps users).
 
     Reference numbers start again at OB-0001.
     """
     with get_conn() as conn:
         for table in ALL_TABLES[:-1]:  # everything except users
             conn.execute("DELETE FROM {}".format(table))
+    clear_uploads()
 
 
 def list_users():

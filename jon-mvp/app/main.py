@@ -3,10 +3,10 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import config, db, notifier, sample_data, workflow
+from app import attachments, config, db, notifier, sample_data, workflow
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -48,6 +48,10 @@ templates.env.filters["money"] = money
 templates.env.filters["pence"] = pence
 templates.env.filters["status_colour"] = status_colour
 templates.env.globals["vat_rate"] = config.VAT_RATE  # R10: shown on every page that needs it
+templates.env.globals["upload"] = {  # R7: shown next to the file box
+    "accept": ",".join(attachments.ALLOWED), "types": attachments.ALLOWED_TEXT,
+    "max_mb": config.MAX_ATTACHMENT_MB, "max_files": config.MAX_ATTACHMENTS}
+templates.env.filters["filesize"] = attachments.size_text
 
 
 # ---------- "who am I" (demo only: no real login) ----------
@@ -127,6 +131,23 @@ def _pounds_text(pence_amount):
     return "{:.2f}".format(pence_amount / 100)
 
 
+def _edit_context(req, approvals):
+    """What the edit form needs: the request, why it came back, and its files."""
+    return {"req": req,
+            "returned": next((a for a in approvals if a["decision"] == "returned"), None),
+            "attachments": attachments.list_for(req["id"])}
+
+
+async def files_from_form(form, field="quotes"):
+    """R7: the uploaded files as (filename, bytes). Reads one byte over the
+    limit at most, so a huge file is rejected without loading all of it."""
+    files = []
+    for f in form.getlist(field):
+        if hasattr(f, "read"):
+            files.append((f.filename or "", await f.read(attachments.max_bytes() + 1)))
+    return files
+
+
 @app.get("/requests/{request_id}/edit")
 def edit_request_form(request: Request, request_id: int):
     req, approvals, _events = workflow.get_request(request_id)
@@ -136,14 +157,13 @@ def edit_request_form(request: Request, request_id: int):
         return RedirectResponse("/requests/{}?error={}".format(
             request_id, quote("Only the requester can edit a request that's been sent back")),
             status_code=303)
-    returned = next((a for a in approvals if a["decision"] == "returned"), None)
     header = {k: req[k] for k in ("title", "cost_centre", "justification")}
     lines = [{"line_type": l["line_type"], "item_name": l["item_name"], "sku": l["sku"],
               "description": l["description"],
               "unit_price": _pounds_text(l["unit_price_pence"]),
               "quantity": str(l["quantity"])}
              for l in workflow.get_lines(request_id)]
-    return new_form(request, header, lines, edit_req={"req": req, "returned": returned})
+    return new_form(request, header, lines, edit_req=_edit_context(req, approvals))
 
 
 @app.post("/requests/{request_id}/resubmit")
@@ -151,13 +171,14 @@ async def resubmit_request(request: Request, request_id: int):
     form = await request.form()
     header = {k: form.get(k, "") for k in ("title", "cost_centre", "justification")}
     lines = lines_from_form(form)
+    remove_ids = [int(i) for i in form.getlist("remove_attachment") if str(i).isdigit()]
     try:
-        workflow.resubmit(request_id, current_user(request)["id"], header, lines)
+        workflow.resubmit(request_id, current_user(request)["id"], header, lines,
+                          await files_from_form(form), remove_ids)
     except (workflow.ValidationError, workflow.WorkflowError) as e:
         req, approvals, _ = workflow.get_request(request_id)
-        returned = next((a for a in approvals if a["decision"] == "returned"), None)
         return new_form(request, header, lines, str(e), status_code=400,
-                        edit_req={"req": req, "returned": returned})
+                        edit_req=_edit_context(req, approvals))
     return RedirectResponse("/requests/{}".format(request_id), status_code=303)
 
 
@@ -191,7 +212,8 @@ async def create_request(request: Request):
     header = {k: form.get(k, "") for k in ("title", "cost_centre", "justification")}
     lines = lines_from_form(form)
     try:
-        request_id = workflow.create_request(current_user(request)["id"], header, lines)
+        request_id = workflow.create_request(current_user(request)["id"], header, lines,
+                                             await files_from_form(form))
     except (workflow.ValidationError, workflow.WorkflowError) as e:
         return new_form(request, header, lines, str(e), status_code=400)
     return RedirectResponse("/requests/{}".format(request_id), status_code=303)
@@ -205,6 +227,7 @@ def request_detail(request: Request, request_id: int, error: str = ""):
     action = workflow.next_action(req)
     return render(request, "request.html", {
         "lines": workflow.get_lines(request_id),
+        "attachments": attachments.list_for(request_id),
         "action": action,
         "can_act": workflow.can_do(action, req, current_user(request)),
         "req": req,
@@ -238,6 +261,17 @@ def advance(request: Request, request_id: int,
     except workflow.WorkflowError as e:
         return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
     return RedirectResponse(url, status_code=303)
+
+
+@app.get("/attachments/{attachment_id}")
+def download_attachment(attachment_id: int):
+    """R7: download an attached file. Always sent as a download (never shown
+    as a web page), with its original name."""
+    row, path, content_type = attachments.get(attachment_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(path, media_type=content_type, filename=row["original_name"],
+                        headers={"X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/export.csv")

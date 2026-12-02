@@ -9,7 +9,7 @@ Then: procurement (£1,000 and above) or self-purchase (under £1,000).
 """
 from decimal import Decimal, InvalidOperation
 
-from app import config, notifier
+from app import attachments, config, notifier
 from app.db import get_conn
 
 # Statuses
@@ -280,15 +280,24 @@ def _save_lines_and_route(conn, request_id, requester_id, clean_lines, total):
         )
 
 
-def create_request(requester_id, header, lines):
+def _check_quotes(files, existing_count=0):
+    try:
+        return attachments.check_files(files or [], existing_count)
+    except attachments.AttachmentError as e:
+        raise ValidationError(str(e))
+
+
+def create_request(requester_id, header, lines, files=None):
     """Validate and save a new request with its lines. Returns the new request id.
 
     header: dict with title, cost_centre, justification
     lines:  list of dicts with line_type, item_name, sku, description,
             unit_price, quantity
+    files:  optional supplier quotes, as a list of (filename, bytes) (R7)
     """
     _validate_header(header)
     clean_lines = validate_lines(lines)
+    quotes = _check_quotes(files)
     subtotal = sum(l["line_total_pence"] for l in clean_lines)
     vat, total = vat_breakdown(subtotal)  # approvals use the total inc VAT
 
@@ -312,16 +321,18 @@ def create_request(requester_id, header, lines):
                VALUES (?, ?, 'Request raised', ?)""",
             (request_id, requester_id, AWAITING_LINE_MANAGER),
         )
+        attachments.save(conn, request_id, requester_id, "quote", quotes)
         _announce(conn, request_id, AWAITING_LINE_MANAGER)
     return request_id
 
 
-def resubmit(request_id, user_id, header, lines):
+def resubmit(request_id, user_id, header, lines, files=None, remove_ids=()):
     """R3: the requester edits a returned request and sends it again.
 
     Lines and approvals are replaced, the route is worked out again from the
     new total, and approval starts again from the line manager. The timeline
-    keeps the full history.
+    keeps the full history. Quotes can be added (files) or removed
+    (remove_ids) at the same time (R7).
     """
     _validate_header(header)
     clean_lines = validate_lines(lines)
@@ -337,6 +348,11 @@ def resubmit(request_id, user_id, header, lines):
             raise WorkflowError("Only the person who raised this request can edit it")
         if req["status"] != RETURNED:
             raise WorkflowError("This request can only be edited after it's been sent back")
+        keep = attachments.count_for(conn, request_id) - len(
+            [i for i in remove_ids if conn.execute(
+                "SELECT 1 FROM attachments WHERE id = ? AND request_id = ?",
+                (i, request_id)).fetchone()])
+        quotes = _check_quotes(files, keep)
 
         old_total = req["total_pence"]
         conn.execute("DELETE FROM request_lines WHERE request_id = ?", (request_id,))
@@ -356,6 +372,8 @@ def resubmit(request_id, user_id, header, lines):
             """INSERT INTO events (request_id, user_id, action, from_status,
                    to_status, note) VALUES (?, ?, 'Resubmitted after changes', ?, ?, ?)""",
             (request_id, user_id, RETURNED, AWAITING_LINE_MANAGER, note))
+        attachments.remove(conn, request_id, user_id, remove_ids)
+        attachments.save(conn, request_id, user_id, "quote", quotes)
         _announce(conn, request_id, AWAITING_LINE_MANAGER)
 
 

@@ -27,7 +27,7 @@ Priorities marked *(suggested)* are Claude's suggestions for Jon to confirm.
 | R4 | Live approval route preview | ✅ Done | S–M |
 | R5 | Move the cost centre field | ✅ Done | S |
 | R6 | Charge to several cost centres | Should *(suggested)* | M–L ⚠️ |
-| R7 | Attach the supplier quote | Should *(suggested)* | M |
+| R7 | Attach the supplier quote | ✅ Done | M |
 | R8 | Attach a receipt / proof of delivery | Could *(suggested)* | S (after R7) |
 | R9 | PO number field for procurement | ✅ Done | S |
 | R10 | Show prices ex VAT, VAT and total | ✅ Done | M ⚠️ |
@@ -213,12 +213,12 @@ As a requester, I want to attach the supplier's quote, so that procurement
 knows exactly what to buy and at what price.
 
 **Acceptance criteria**
-- [ ] The form accepts one or more files (PDF, image, Word, Excel).
-- [ ] Attachments show on the request page and can be downloaded.
-- [ ] Files are limited in size (e.g. 10 MB) and type.
+- [x] The form accepts one or more files (PDF, image, Word, Excel).
+- [x] Attachments show on the request page and can be downloaded.
+- [x] Files are limited in size (e.g. 10 MB) and type.
 
 **Questions**
-- Required for procurement-route requests, or optional? *Suggested: optional.*
+- Required for procurement-route requests, or optional? *Built as optional (suggested), to be confirmed.*
 
 **Notes:** files are saved in a folder (ignored by Git). Accepting uploads
 is a security risk to note for the secure-by-design pass (file types, size,
@@ -438,3 +438,4 @@ session gets summarised.
 | 2 Dec, afternoon | **R10 decision (Jon):** approval limits and approver selection use the total **including VAT**. |
 | 2 Dec, afternoon | **Built R10 (VAT).** Prices entered ex VAT; form, request page and preview show subtotal, VAT @ 20% and total inc VAT; lists show total inc VAT; CSV has all three. Limits **and the £1,000 threshold** use the total inc VAT. 43 tests passing. |
 | 2 Dec, afternoon | **Threshold decision (Jon):** the £1,000 self-purchase threshold also uses the total **including VAT**. |
+| 2 Dec, afternoon | **Built R7 (attach supplier quote).** Optional; PDF, PNG, JPG, Word or Excel; up to 10 MB each and 5 per request (in `config.py`). The file's contents are checked, not just its name; files are stored under random names in `uploads/` (ignored by Git) and always downloaded, never opened as a web page. Quotes can be added or removed when editing a sent-back request. Two samples have a quote. Still to do for secure-by-design: virus scanning. 54 tests passing. |

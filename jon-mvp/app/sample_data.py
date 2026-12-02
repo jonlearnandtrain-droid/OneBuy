@@ -12,6 +12,45 @@ def _line(line_type, item, price, qty=1, sku="", description=""):
             "quantity": str(qty)}
 
 
+def _quote_pdf(supplier, lines):
+    """A tiny one-page PDF quote, so the samples have something to download (R7)."""
+    text = [supplier, "QUOTATION (prices ex VAT)", ""]
+    for l in lines:
+        text.append("{} x {} @ GBP {:,.2f}".format(
+            l["quantity"], l["item_name"], float(l["unit_price"])))
+    ops = ["BT /F1 14 Tf 72 760 Td 20 TL"]
+    for t in text:
+        ops.append("({}) Tj T*".format(t.replace("\\", "").replace("(", "").replace(")", "")))
+    ops.append("ET")
+    stream = "\n".join(ops).encode("latin-1")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for n, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += str(n).encode() + b" 0 obj\n" + body + b"\nendobj\n"
+    xref = len(out)
+    out += "xref\n0 {}\n0000000000 65535 f \n".format(len(objects) + 1).encode()
+    for off in offsets:
+        out += "{:010d} 00000 n \n".format(off).encode()
+    out += "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n".format(
+        len(objects) + 1, xref).encode()
+    return bytes(out)
+
+
+# Samples that come with a supplier quote attached: title -> (file name, supplier)
+QUOTES = {
+    "Server room refresh": ("Quote Q-2291 Acme Servers.pdf", "Acme Servers Ltd"),
+    "Core network switches": ("Acme Networks quote 48101.pdf", "Acme Networks Ltd"),
+}
+
+
 # Each sample: (requester, title, cost centre, justification, lines, steps).
 # Steps run in order: ("approve", name), ("reject"/"return", name, reason),
 # ("order", name, po, supplier, expected), ("receive", name), ("deliver", name),
@@ -83,10 +122,14 @@ def load_sample_data():
         users = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM users")}
 
     for requester, title, cost_centre, justification, lines, steps in SAMPLES:
+        files = []
+        if title in QUOTES:
+            filename, supplier = QUOTES[title]
+            files = [(filename, _quote_pdf(supplier, lines))]
         rid = workflow.create_request(
             users[requester],
             {"title": title, "cost_centre": cost_centre, "justification": justification},
-            lines)
+            lines, files)
         for step in steps:
             kind, who = step[0], users[step[1]]
             if kind == "approve":

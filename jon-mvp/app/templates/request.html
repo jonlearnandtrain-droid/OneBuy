@@ -162,6 +162,23 @@
     </div>
   </section>
 
+  <!-- R7: attached supplier quotes -->
+  <section class="md:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+    <h2 class="font-semibold mb-4">Supplier quote ({{ attachments | length }})</h2>
+    {% if attachments %}
+    <ul class="divide-y divide-slate-100 text-sm">
+      {% for a in attachments %}
+      <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+        <a href="/attachments/{{ a.id }}" class="text-indigo-700 hover:underline font-medium break-all">📎&#xFE0E; {{ a.original_name }}</a>
+        <span class="text-slate-500">{{ a.size_bytes | filesize }} · added by {{ a.uploaded_by_name }}, {{ a.uploaded_at[:16] }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-slate-500">No quote attached.</p>
+    {% endif %}
+  </section>
+
   <section class="md:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
     <h2 class="font-semibold mb-4">Approval route</h2>
     <ol class="space-y-3">
@@ -189,7 +206,7 @@
     </ol>
   </section>
 
-  <section class="md:col-start-3 md:row-start-1 md:row-span-3 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+  <section class="md:col-start-3 md:row-start-1 md:row-span-4 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
     <h2 class="font-semibold mb-4">Timeline</h2>
     <ol class="space-y-3 text-sm">
       {% for e in events %}
