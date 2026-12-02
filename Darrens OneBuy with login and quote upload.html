@@ -1,0 +1,1363 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneBuy · Purchasing Tracker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f8;color:#16253a;font:16px system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:24px}
+header,section{background:white;padding:20px;margin-bottom:16px;border:1px solid #dce3eb;border-radius:10px}
+h1,h2,h3{margin:0 0 10px}
+header{background:linear-gradient(110deg,#e6f3fc,#fff);color:#183c60;border:1px solid #c9dfef;border-bottom:4px solid #4694c8;padding:24px 26px}
+.brand{display:flex;align-items:center;gap:16px}
+.emblem{width:84px;height:66px;flex:none;color:#214866}
+header h1{font-size:clamp(1.65rem,4vw,2.4rem);line-height:1.1;margin:0 0 5px}
+header p{color:#4b657d;margin:0}
+.header-row{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+section{padding:clamp(16px,3vw,24px)}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #be8a36;outline-offset:2px}
+input[readonly],textarea[readonly]{background:#eef2f6;color:#33465e}
+[hidden]{display:none!important}
+.action-form{padding:12px;background:#f3f5f8;border-radius:6px;margin-top:12px}
+.action-form p{margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+label{display:block;font-weight:600}
+input,select,textarea,button{font:inherit;padding:8px;border:1px solid #8393a7;border-radius:5px}
+input,textarea,select{width:100%;margin-top:4px}
+button{background:#174a82;color:white;cursor:pointer;margin:4px 6px 4px 0}
+button.secondary{background:white;color:#174a82}
+article{border-top:1px solid #dce3eb;padding:14px 0}
+summary{cursor:pointer;font-weight:600}
+small{display:block}
+.wrap{overflow-wrap:anywhere}
+#message{min-height:1.5em}
+.search-panel,.product-panel{grid-column:1/-1}
+.search-results{list-style:none;padding:0;margin:6px 0;max-height:250px;overflow:auto;border:1px solid #dce3eb;border-radius:7px}
+.search-results li+li{border-top:1px solid #dce3eb}
+.search-hit,.email-link{width:100%;margin:0;text-align:left;background:white;color:#174a82;border:0}
+.search-hit:hover,.email-link:hover{background:#edf4fa}
+.product-panel{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid #dce3eb;border-radius:8px;background:#f3f7fa}
+.thumbnail{display:grid;place-items:center;width:56px;height:56px;flex:none;background:#e4edf6;border-radius:8px;font-size:29px}
+textarea[name="description"]{min-height:135px}
+#inbox{list-style:none;padding:0}
+#inbox li{border-bottom:1px solid #dce3eb;padding:5px 0}
+dialog{width:min(560px,calc(100% - 32px));border:1px solid #c4d1df;border-radius:10px;color:#16253a;padding:24px}
+dialog::backdrop{background:#10274088}
+.email-meta{background:#f3f7fa;padding:12px;border-radius:6px}
+.email-meta p{margin:4px 0}
+body{background:#edf4f8}
+section{box-shadow:0 3px 12px #1739540a}
+#request-form .grid{gap:18px}
+#request-form input,#request-form textarea,#request-form select{border-color:#aebfce;padding:10px}
+#request-form textarea{min-height:96px}
+#request-form textarea[name="description"]{min-height:155px}
+#product-image{width:106px;height:80px;object-fit:contain;background:white;padding:5px;border-radius:7px}
+#manufacturer-link{display:inline-block;margin-top:6px;color:#145783}
+#photo-caption{color:#4b657d;margin-top:4px}
+.request-summary{display:grid;grid-template-columns:minmax(170px,2fr) minmax(85px,.65fr) minmax(105px,1fr) minmax(140px,1fr) minmax(105px,.85fr);align-items:center;gap:12px;padding:12px;border-radius:7px;color:#172d44}
+.request-entry{padding:0;margin-top:8px;border:0;min-width:0}
+.request-entry summary{list-style:none}
+.request-entry summary::-webkit-details-marker{display:none}
+.request-entry summary:hover{filter:brightness(.97)}
+.request-entry summary small{font-weight:400}
+.request-heading{background:#edf4fa;font-size:.82rem;font-weight:700;margin-top:12px}
+.request-body{padding:10px 14px}
+.request-table{overflow-x:auto}
+.request-table-inner{min-width:680px}
+.requested{background:#ffe3e3}
+.approved{background:#ffecd5}
+.ordered{background:#def3e2}
+.received{background:#dceeff}
+.rejected{background:#eee8ee}
+body{background:#f6f7fa;color:#202334}
+.app-header{margin:0;padding:0;background:#fff;border:0;border-bottom:1px solid #e2e4ec;border-radius:0;color:#352a86}
+main.wrap,.header-row{width:100%;max-width:1760px;margin:auto;padding-inline:clamp(16px,4vw,68px)}
+main.wrap{padding-block:24px}
+.header-row{min-height:61px;gap:10px}
+.brand{gap:8px}
+.brand h1{font-size:1.25rem;margin:0}
+.emblem{width:37px;height:31px;color:#403898}
+.app-nav{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.app-nav button{margin:0;border:1px solid transparent;background:transparent;color:#414659;padding:8px 11px;font-size:.88rem}
+.app-nav button[aria-current="page"]{background:#efedfd;color:#3728a3}
+.app-nav #nav-new,#submit-request{background:#5140c7;color:white;border-color:#5140c7}
+.app-nav #nav-new[aria-current="page"]{background:#3a289b}
+.workspace-panel{background:transparent;border:0;box-shadow:none;padding:0}
+.workspace-panel h2{font-size:1.35rem;margin:0}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.toolbar-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.toolbar-actions select{width:auto;margin:0}
+.toolbar-actions button{margin:0}
+.request-table{border:1px solid #e0e3ed;border-radius:10px;background:#fff}
+.request-table-inner{min-width:760px}
+.request-summary{grid-template-columns:minmax(88px,.65fr) minmax(175px,2.1fr) minmax(115px,.9fr) minmax(105px,1fr) minmax(155px,1.25fr) minmax(145px,1.1fr);padding:10px 15px;gap:14px;border-radius:0;background:#fff;font-size:.9rem;font-weight:400}
+.request-heading{margin:0;background:#f2f4f7;color:#475266;font-size:.83rem;font-weight:700}
+.request-entry{margin:0;border-top:1px solid #eceef3}
+.request-entry summary:hover{background:#f8f8fc;filter:none}
+.request-ref{font-weight:700;color:#4535ad}
+.request-amount{text-align:right;font-variant-numeric:tabular-nums}
+.request-status{display:inline-block;border-radius:5px;padding:3px 7px;font-size:.8rem;font-weight:600}
+.request-status.requested{color:#8c3036}
+.request-status.approved{color:#854a13}
+.request-status.ordered{color:#235b38}
+.request-status.received{color:#1d4f7e}
+.request-body{border-top:1px solid #eceef3;background:#fbfbfe}
+.empty-requests{padding:14px;margin:0}
+#message:empty{min-height:0}
+#message:not(:empty){margin-bottom:12px}
+#submission,#inbox-view{max-width:1160px}
+.setup-dropdown{position:relative}
+.setup-dropdown summary{list-style:none;padding:8px 11px;font-size:.88rem;font-weight:400;color:#414659}
+.setup-dropdown summary::-webkit-details-marker{display:none}
+.setup-dropdown[open] summary{background:#efedfd;border-radius:5px}
+.setup-popover{position:absolute;top:calc(100% + 5px);right:0;z-index:10;width:205px;padding:8px;background:white;border:1px solid #e0e3ed;border-radius:8px;box-shadow:0 6px 20px #20233422}
+.setup-popover strong{display:block;padding:6px 9px;font-size:.8rem;color:#475266}
+.setup-popover button{display:block;width:100%;text-align:left}
+.setup-popover button:hover,.setup-popover button[aria-pressed="true"]{background:#efedfd;color:#3728a3}
+.setup-popover #reset-demo{border-top:1px solid #e0e3ed;margin-top:5px}
+.login-card{max-width:440px;margin:clamp(24px,9vh,90px) auto;padding:28px}
+.login-card p{color:#475266}
+.login-card label{margin:16px 0}
+#login-error:empty{display:none}
+.account-control{display:flex;align-items:center;gap:8px}
+#signed-in-name{max-width:175px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.88rem}
+.quote-box{margin:0 0 1rem;padding:1rem;border:1px solid #d9d7e6;border-radius:.65rem}
+.quote-box legend{font-weight:700;padding:0 .4rem}
+.quote-box small{display:block;margin-top:.4rem}
+#quote-status:empty{display:none}
+.quote-line{display:grid;grid-template-columns:minmax(10rem,2fr) minmax(7rem,1fr) 6rem 8rem auto;gap:.65rem;align-items:end;margin:.8rem 0}
+.quote-line button{margin:0}
+#quote-draft button{margin-bottom:.3rem}
+@media(max-width:700px){.quote-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header class="app-header">
+<div class="header-row">
+  <div class="brand">
+    <svg class="emblem" viewBox="0 0 110 80" aria-hidden="true">
+      <defs>
+        <g id="crest-lion" fill="currentColor">
+          <path d="M28 31c-6-3-11-2-15 4l-4-1 2 7 7 2 5-4 4 4-5 7-5 1-2 7 6-1 3-4 6-2 1 8-4 5-6 1-1 5h10l8-12-2-10 6-9-1-6-8 6-4-2 5-5-3-4-5 3z"/>
+          <path d="m24 33-4-6 3-7 5-2 2 3 7 1-1 4-6 1 2 4-4 4z"/>
+          <path d="M20 49C9 49 5 43 7 37c2-5 7-9 3-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        </g>
+      </defs>
+      <use href="#crest-lion"/>
+      <use href="#crest-lion" transform="translate(110 0) scale(-1 1)"/>
+      <path d="M39 30h32v17c0 13-8 20-16 25-8-5-16-12-16-25z" fill="#f7fbfe" stroke="currentColor" stroke-width="3"/>
+      <path d="M55 31v38m-15-23h30" stroke="currentColor" stroke-width="2"/>
+      <path d="m46 38 3-3 3 3-3 3zm12 15 3-3 3 3-3 3z" fill="#b78632"/>
+      <path d="m43 15 6 4 6-7 6 7 6-4-3 11H46z" fill="#b78632" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M55 5v7m-3-4h6M29 74h52" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <h1>OneBuy</h1>
+  </div>
+  <nav id="app-nav" class="app-nav" aria-label="OneBuy" hidden>
+    <button type="button" id="nav-requests" aria-controls="requests-view" aria-current="page">Requests</button>
+    <button type="button" id="nav-inbox" aria-controls="inbox-view">Inbox</button>
+    <details class="setup-dropdown" id="setup-dropdown">
+      <summary id="setup-toggle">Acting as <strong id="active-role-label">Requester</strong> <span aria-hidden="true">▾</span></summary>
+      <div class="setup-popover">
+        <strong>Acting as</strong>
+        <div id="role-options"></div>
+        <select id="role" hidden aria-label="Current demo role"></select>
+        <button type="button" id="reset-demo">Reset demo</button>
+      </div>
+    </details>
+    <button type="button" id="nav-new" aria-controls="submission">New request</button>
+    <div class="account-control">
+      <span id="signed-in-name"></span>
+      <button id="sign-out" type="button">Sign out</button>
+    </div>
+  </nav>
+</div>
+</header>
+<main class="wrap" id="login-screen">
+<section class="login-card">
+  <h2>Sign in to OneBuy</h2>
+  <p>Enter your name and any demo password.</p>
+  <form id="login-form">
+    <label>Name<input id="login-name" name="name" autocomplete="name" required maxlength="100"></label>
+    <label>Password<input id="login-password" type="password" autocomplete="new-password" required></label>
+    <p id="login-error" role="status"></p>
+    <button type="submit">Sign in</button>
+  </form>
+</section>
+</main>
+<main class="wrap" id="workspace" hidden>
+<div id="message" role="status"></div>
+<section id="submission" hidden>
+<h2>New purchase request</h2>
+<form id="request-form">
+<fieldset class="quote-box">
+<legend>Supplier quote</legend>
+<label>Upload quote (PDF)<input id="quote-file" type="file" accept=".pdf,application/pdf"></label>
+<small>Use a PDF with selectable text and columns for item, quantity and unit price. Review the imported lines before submitting.</small>
+<p id="quote-status" role="status"></p>
+<div id="quote-draft" hidden>
+<div class="grid">
+<label>Supplier<input id="quote-supplier" maxlength="120"></label>
+<label>Quote reference<input id="quote-reference" maxlength="120"></label>
+</div>
+<div id="quote-lines"></div>
+<button type="button" class="secondary" id="quote-add">Add line item</button>
+<button type="button" class="secondary" id="quote-clear">Return to catalogue</button>
+</div>
+</fieldset>
+<fieldset id="catalogue-fields" style="border:0;padding:0;margin:0;min-width:0">
+<legend class="sr-only" hidden>Catalogue item</legend>
+<div class="grid">
+<label>Catalogue category<select name="category" required></select></label>
+<div id="catalogue-search" class="search-panel">
+  <label>Search catalogue<input name="itemSearch" type="search" placeholder="Search by name or SKU, e.g. HP"></label>
+  <div id="search-count" role="status"></div>
+  <ul id="search-results" class="search-results" hidden></ul>
+</div>
+<label id="catalogue-item">Item name<select name="item" required disabled></select></label>
+<div id="product-panel" class="product-panel" hidden>
+  <img id="product-image" alt="" hidden referrerpolicy="no-referrer">
+  <div><strong id="product-name"></strong><small id="product-code"></small>
+    <small id="photo-caption"></small>
+    <div id="product-stock" role="status" tabindex="-1"></div>
+    <button type="button" class="secondary" id="use-alternative" hidden></button>
+    <a id="manufacturer-link" target="_blank" rel="noopener noreferrer" hidden></a>
+  </div>
+</div>
+<label id="custom-item" hidden>Item name<input name="customItem" maxlength="120" disabled required></label>
+<label>SKU / part number<input name="sku" maxlength="100" required readonly></label>
+<label>Unit price (£)<input name="price" type="number" min="0.01" max="1000000" step="0.01" required readonly></label>
+<label>Quantity<input name="quantity" type="number" required min="1" max="100000" step="1"></label>
+<label>Description<textarea name="description" maxlength="1000" required readonly></textarea></label>
+</div>
+</fieldset>
+<div class="grid" style="margin-top:1rem">
+<label>Requester name<input name="requester" readonly></label>
+<label>Cost centre<select name="centre" required></select></label>
+<label>Purchase justification<textarea name="justification" required maxlength="1000"></textarea></label>
+</div>
+<p>Estimated total <strong id="total">—</strong></p>
+<button id="submit-request">Submit request</button>
+</form>
+</section>
+<section id="requests-view" class="workspace-panel">
+<div class="toolbar">
+  <h2 tabindex="-1">Purchase requests</h2>
+  <div class="toolbar-actions">
+    <select id="filter" aria-label="Filter requests"><option value="all">All requests</option><option value="mine">Awaiting this role</option></select>
+    <button id="export" class="secondary">Download CSV</button>
+  </div>
+</div>
+<div class="request-table"><div id="requests" class="request-table-inner"></div></div>
+</section>
+<section id="inbox-view" hidden>
+<h2 id="inbox-heading">Requester inbox</h2>
+<p id="inbox-address">Simulated emails for purchase requesters.</p>
+<ul id="inbox"></ul>
+</section>
+<dialog id="reset-dialog" aria-labelledby="reset-heading" aria-describedby="reset-explanation">
+  <h2 id="reset-heading">Reset the demo?</h2>
+  <p id="reset-explanation">This clears requests, purchase orders, approval history and inbox messages from this browser. Download a CSV first if you need a copy.</p>
+  <form method="dialog">
+    <button class="secondary" autofocus>Cancel</button>
+    <button type="button" id="confirm-reset">Clear demo data</button>
+  </form>
+</dialog>
+<dialog id="email-dialog" aria-labelledby="email-subject">
+  <h2 id="email-subject"></h2>
+  <div id="email-meta" class="email-meta"></div>
+  <div id="email-body"></div>
+  <form method="dialog"><button autofocus>Close email</button></form>
+</dialog>
+</main>
+<script>
+'use strict';
+const stages = [
+  {role: 'Line Manager', status: 'Awaiting line manager', action: 'Review request'},
+  {role: 'Budget Manager', status: 'Awaiting budget manager', action: 'Review request'},
+  {role: 'Purchasing', status: 'Ready for Purchasing', action: 'Place order', label: 'Mark ordered'},
+  {role: 'Purchasing', status: 'Ordered', action: 'Record delivery', label: 'Mark delivered'},
+  {role: 'Requester', status: 'Delivered', action: 'Confirm receipt', label: 'Confirm receipt'}
+];
+const key = 'onebuy-purchasing-v1';
+const roleEmails = {
+  'Line Manager': 'line.manager@onebuy.example',
+  'Budget Manager': 'budget.manager@onebuy.example',
+  'Purchasing': 'purchasing@onebuy.example'
+};
+function emailFor(roleName, request) {
+  if (roleName !== 'Requester') return roleEmails[roleName] ?? 'onebuy@onebuy.example';
+  return request.requester.toLowerCase().trim().replace(/[^a-z0-9]+/g, '.') + '@onebuy.example';
+}
+const money = new Intl.NumberFormat('en-GB', {style: 'currency', currency: 'GBP'});
+const date = value => new Date(value).toLocaleString('en-GB');
+const status = request => request.rejected ? 'Rejected' : stages[request.stage]?.status ?? 'Received';
+function read() {
+  const requests = JSON.parse(localStorage.getItem(key) ?? '[]');
+  for (const request of requests) {
+    for (const entry of [...request.notifications, ...request.history]) {
+      if (entry.role === 'Budget Holder') entry.role = 'Budget Manager';
+    }
+    if (request.workflowVersion === 2) continue;
+    const wasAwaitingFinance = request.stage === 1 && !request.rejected;
+    if (request.stage > 1) request.stage -= 1;
+    for (const notice of request.notifications) {
+      if (notice.stage > 1) notice.stage -= 1;
+    }
+    if (wasAwaitingFinance) {
+      notify(request, request.history.at(-1).at);
+    }
+    request.workflowVersion = 2;
+  }
+  return requests;
+}
+const byId = id => document.getElementById(id);
+const role = byId('role');
+const filter = byId('filter');
+const form = byId('request-form');
+const message = byId('message');
+const fields = ['requester', 'item', 'sku', 'centre', 'description', 'justification'];
+const labels = ['Requester', 'Item', 'SKU / part number', 'Cost centre', 'Description', 'Justification'];
+let signedInName = '';
+const costCentres = [
+  ['120-410-0001', 'Infrastructure'], ['120-410-0002', 'Network Operations'],
+  ['120-410-0003', 'Service Desk'], ['120-410-0004', 'End User Computing'],
+  ['120-410-0005', 'Data Centre'], ['120-410-0006', 'Cyber Security'],
+  ['120-410-0007', 'Facilities'], ['120-410-0008', 'Projects'],
+  ['120-410-0009', 'Training'], ['120-410-0010', 'Business Operations']
+];
+
+// Demo catalogue. Each row gives the internal SKU, item name, unit price in pence and description.
+const catalogue = {
+  'PCs and laptops': [
+    ['DELL-PC-001', 'Dell OptiPlex desktop PC', 64900, 'Small form factor office desktop'],
+    ['DELL-PC-002', 'Dell Precision workstation', 119900, 'Desktop workstation for engineering workloads'],
+    ['DELL-LT-001', 'Dell Latitude laptop', 79900, '14-inch business laptop']
+  ],
+  'Monitors and docks': [
+    ['DELL-MON-024', 'Dell 24-inch monitor', 14500, '24-inch full HD office display'],
+    ['DELL-MON-022', 'Dell 22-inch monitor', 11900, '22-inch class full HD office display'],
+    ['DELL-DOCK-001', 'Dell USB-C dock', 15900, 'USB-C dock for desk peripherals and displays']
+  ],
+  'Cisco networking': [
+    ['CISCO-SW-024', 'Cisco Catalyst 24-port PoE+ switch', 185000, 'Managed access switch for powered devices'],
+    ['CISCO-SW-048', 'Cisco Catalyst 48-port PoE+ switch', 265000, 'Managed access switch with 48 ports'],
+    ['CISCO-RTR-001', 'Cisco ISR branch router', 110000, 'Branch office routing equipment'],
+    ['C1111-8P', 'Cisco ISR 1111-8P router', 78000, 'Demo router listing. Check interfaces, modules and licensing before substituting.'],
+    ['C1121-8P', 'Cisco ISR 1121-8P router', 92000, 'Demo router listing. Check interfaces, modules and licensing before substituting.'],
+    ['ISR4321', 'Cisco ISR 4321 router', 104000, 'Demo router listing. Check interfaces, modules and licensing before substituting.'],
+    ['ISR4331', 'Cisco ISR 4331 router', 129000, 'Demo router listing. Check interfaces, modules and licensing before substituting.'],
+    ['ISR4351', 'Cisco ISR 4351 router', 175000, 'Demo router listing. Check interfaces, modules and licensing before substituting.'],
+    ['ISR4431', 'Cisco ISR 4431 router', 238000, 'Demo router listing. Check interfaces, modules and licensing before substituting.'],
+    ['ISR4451-X', 'Cisco ISR 4451-X router', 285000, 'Demo router listing. Check interfaces, modules and licensing before substituting.'],
+    ['C8200-1N-4T', 'Cisco Catalyst 8200-1N-4T router', 165000, 'Demo router listing. Check interfaces, modules and licensing before substituting.'],
+    ['C8200L-1N-4T', 'Cisco Catalyst 8200L-1N-4T router', 139000, 'Demo router listing. Check interfaces, modules and licensing before substituting.'],
+    ['C8300-1N1S-4T2X', 'Cisco Catalyst 8300-1N1S-4T2X router', 310000, 'Demo router listing. Check interfaces, modules and licensing before substituting.'],
+    ['C8300-2N2S-4T2X', 'Cisco Catalyst 8300-2N2S-4T2X router', 389000, 'Demo router listing. Check interfaces, modules and licensing before substituting.'],
+    ['CISCO-AP-001', 'Cisco Catalyst wireless access point', 49500, 'Ceiling-mounted wireless access point'],
+    ['CISCO-SFP-001', 'Cisco 1 Gb SFP module', 12500, 'Short-range multimode optical transceiver'],
+    ['CISCO-SFP-010', 'Cisco 10 Gb SFP+ module', 24500, 'Short-range multimode optical transceiver']
+  ],
+  'Network cables': [
+    ['CAT6-01M', '1-metre Cat6 patch lead', 225, 'RJ45 to RJ45 copper Ethernet cable'],
+    ['CAT6-02M', '2-metre Cat6 patch lead', 325, 'RJ45 to RJ45 copper Ethernet cable'],
+    ['CAT6-03M', '3-metre Cat6 patch lead', 425, 'RJ45 to RJ45 copper Ethernet cable'],
+    ['CAT6-05M', '5-metre Cat6 patch lead', 650, 'RJ45 to RJ45 copper Ethernet cable'],
+    ['CAT6A-10M', '10-metre Cat6A patch lead', 1425, 'Shielded RJ45 to RJ45 copper Ethernet cable']
+  ],
+  'Fibre optic cables': [
+    ['FIB-OM4-02M', '2-metre OM4 LC–LC fibre patch cable', 1195, 'Duplex multimode fibre'],
+    ['FIB-OM4-05M', '5-metre OM4 LC–LC fibre patch cable', 1695, 'Duplex multimode fibre'],
+    ['FIB-OS2-03M', '3-metre OS2 LC–LC fibre patch cable', 1395, 'Duplex single-mode fibre'],
+    ['FIB-OS2-10M', '10-metre OS2 LC–LC fibre patch cable', 2350, 'Duplex single-mode fibre']
+  ],
+  'Network racks and accessories': [
+    ['RACK-09U', '9U wall-mounted network rack', 14900, '19-inch cabinet for small network installations'],
+    ['RACK-12U', '12U wall-mounted network rack', 19900, '19-inch cabinet for switches and patch panels'],
+    ['RACK-42U', '42U floor-standing network rack', 64500, '19-inch cabinet for equipment rooms'],
+    ['RACK-PP-024', '24-port Cat6 patch panel', 4900, '1U rack-mounted copper patch panel'],
+    ['RACK-PDU-008', '8-way rack PDU', 5900, 'Rack-mounted UK power distribution unit']
+  ]
+};
+// Each stock range pairs ten product families with ten size or configuration options.
+const stockRanges = {
+  'PCs and laptops': ['PC', 'Dell OptiPlex desktop|Dell Latitude laptop|Dell Precision workstation|HP ProDesk desktop|HP EliteBook laptop|Lenovo ThinkCentre desktop|Lenovo ThinkPad laptop|Lenovo ThinkStation workstation|Dell Pro laptop|HP Z workstation',
+    'Core i5 / 8 GB / 256 GB|Core i5 / 16 GB / 256 GB|Core i5 / 16 GB / 512 GB|Core i5 / 16 GB / 1 TB|Core i5 / 32 GB / 1 TB|Core i7 / 16 GB / 512 GB|Core i7 / 16 GB / 1 TB|Core i7 / 32 GB / 1 TB|Core i7 / 32 GB / 2 TB|Core i7 / 64 GB / 2 TB', 52900, 6500],
+  'Monitors and docks': ['DSP', 'Dell office monitor|HP office monitor|Lenovo office monitor|LG office monitor|Samsung office monitor|AOC office monitor|Philips office monitor|BenQ office monitor|ViewSonic office monitor|Iiyama office monitor',
+    '22-inch FHD|24-inch FHD|24-inch QHD|27-inch FHD|27-inch QHD|27-inch 4K|29-inch ultrawide|32-inch QHD|32-inch 4K|34-inch ultrawide', 8900, 2700],
+  'Cisco networking': ['CS', 'Cisco Catalyst access switch|Cisco Business managed switch|Cisco Meraki access switch|Cisco Catalyst compact switch|Cisco Catalyst PoE switch|Cisco Meraki PoE switch|Cisco Business PoE switch|Cisco Catalyst distribution switch|Cisco Catalyst campus switch|Cisco industrial Ethernet switch',
+    '8-port managed|8-port PoE|12-port managed|12-port PoE|16-port managed|16-port PoE|24-port managed|24-port PoE|48-port managed|48-port PoE', 29500, 11500],
+  'Network cables': ['NET', 'Cat5e UTP patch lead|Cat6 UTP patch lead|Cat6 LSZH patch lead|Cat6 shielded patch lead|Cat6 slim patch lead|Cat6 snagless patch lead|Cat6A UTP patch lead|Cat6A shielded patch lead|Cat6A LSZH patch lead|Cat6A slim patch lead',
+    '0.3 m|0.5 m|1 m|1.5 m|2 m|3 m|5 m|7 m|10 m|15 m', 125, 110],
+  'Fibre optic cables': ['FBR', 'OM3 LC–LC duplex|OM3 LC–SC duplex|OM3 SC–SC duplex|OM4 LC–LC duplex|OM4 LC–SC duplex|OM4 SC–SC duplex|OS2 LC–LC duplex|OS2 LC–SC duplex|OS2 SC–SC duplex|OS2 LC–LC armoured',
+    '0.5 m|1 m|2 m|3 m|5 m|7 m|10 m|15 m|20 m|30 m', 695, 180],
+  'Network racks and accessories': ['RK', 'Open-frame network rack|Enclosed network cabinet|Mesh-door network cabinet|Glass-door network cabinet|Sound-reduced cabinet|Server cabinet|Deep server cabinet|Four-post equipment rack|Two-post equipment rack|Lockable equipment cabinet',
+    '9U|12U|15U|18U|22U|24U|27U|32U|42U|47U', 11900, 5400],
+  'Wi-Fi and network hardware': ['WIFI', 'Indoor access point|Outdoor access point|Mesh access point|Wall-plate access point|Desktop network switch|Rack-mount switch|Branch router|Small office firewall|Wi-Fi bridge|Network extender',
+    'entry bundle|standard bundle|with PoE injector|with mounting kit|with UK power supply|with spare power supply|with 1-year support|with 3-year support|twin pack|five-pack', 5900, 3700],
+  'Peripherals and accessories': ['PER', 'USB keyboard|Wireless keyboard|Optical mouse|Ergonomic mouse|USB headset|Bluetooth headset|USB webcam|USB-C hub|USB-C dock|Laptop stand',
+    'standard|compact|premium|with carry pouch|with spare cable|2-pack|3-pack|5-pack|10-pack|20-pack', 900, 1700],
+  'Storage and backup': ['STG', 'USB flash drive|Portable SSD|Internal SATA SSD|Internal NVMe SSD|Desktop external drive|NAS hard drive|Enterprise hard drive|Encrypted portable drive|NAS storage kit|Backup drive kit',
+    '250 GB|500 GB|1 TB|2 TB|4 TB|250 GB twin pack|500 GB twin pack|1 TB twin pack|2 TB twin pack|4 TB twin pack', 2900, 2800],
+  'Power and UPS': ['PWR', 'Surge-protected extension|UK power extension|Rack PDU|USB charging station|UPS IEC lead|IEC mains cable|Desk power module|Locking power lead|Power strip|Cable reel',
+    'single unit|twin pack|3-pack|4-pack|5-pack|6-pack|8-pack|10-pack|15-pack|20-pack', 900, 1700],
+  'Printers and supplies': ['PRN', 'Black laser toner|Cyan laser toner|Magenta laser toner|Yellow laser toner|Black ink cartridge|Colour ink cartridge|Printer drum unit|Label tape|Thermal label roll|Printer maintenance kit',
+    'standard|high capacity|twin pack|3-pack|4-pack|5-pack|6-pack|8-pack|10-pack|20-pack', 850, 3100],
+  'Meeting room and AV': ['AV', 'HDMI cable|DisplayPort cable|USB-C display cable|HDMI extender cable|3.5 mm audio cable|XLR microphone cable|Speaker cable|Optical audio cable|USB extension cable|VGA cable',
+    '0.5 m|1 m|1.5 m|2 m|3 m|5 m|7 m|10 m|15 m|20 m', 450, 440],
+  'Software and support': ['LIC', 'Office productivity licence|PDF editing licence|Remote support licence|Endpoint protection licence|Password manager licence|Backup software licence|Asset management licence|Design software licence|Network monitoring licence|Project planning licence',
+    '1 seat / 1 year|2 seats / 1 year|3 seats / 1 year|5 seats / 1 year|10 seats / 1 year|1 seat / 3 years|2 seats / 3 years|3 seats / 3 years|5 seats / 3 years|10 seats / 3 years', 5900, 7200],
+  'Desks and office furniture': ['FUR', 'Straight office desk|Sit-stand desk|Corner desk|Meeting table|Mobile pedestal|Office bookcase|Lockable filing cabinet|Task chair|Visitor chair|Storage cupboard',
+    'white|oak|beech|walnut|maple|grey|black|navy|charcoal|sand', 8900, 500],
+  'Office stationery': ['STA', 'Black ballpoint pen|Blue ballpoint pen|HB pencil|Highlighter|Permanent marker|A5 notebook|A4 document wallet|Whiteboard marker|Correction tape|Glue stick',
+    'single|pack of 3|pack of 5|pack of 10|pack of 12|pack of 20|pack of 24|pack of 30|pack of 50|pack of 100', 65, 400]
+};
+
+for (const [group, [prefix, families, options, basePrice, priceStep]] of Object.entries(stockRanges)) {
+  const range = catalogue[group] ?? [];
+  const variants = options.split('|');
+  families.split('|').forEach((family, familyIndex) => {
+    variants.forEach((option, optionIndex) => {
+      const code = prefix + '-' + String(familyIndex * variants.length + optionIndex + 1).padStart(3, '0');
+      const name = family + ' · ' + option;
+      range.push([code, name, basePrice + familyIndex * Math.round(priceStep / 2) + optionIndex * priceStep,
+        family + '. Catalogue option: ' + option + '.']);
+    });
+  });
+  catalogue[group] = range;
+}
+
+const {requester, category, centre, sku, price, description} = form.elements;
+const item = form.elements.namedItem('item');
+const {customItem, itemSearch} = form.elements;
+const isAdHoc = () => category.value === 'Ad hoc';
+
+function setOptions(select, prompt, entries) {
+  select.replaceChildren(new Option(prompt, ''));
+  for (const [value, label] of entries) select.add(new Option(label, value));
+}
+
+function selectedProduct() {
+  return catalogue[category.value]?.find(product => product[0] === item.value);
+}
+
+function updateTotal() {
+  const total = quoteDraft ? quoteLineValues().reduce((sum, line) => sum + line.quantity * line.pence, 0) : prices().total;
+  byId('total').textContent = Number.isFinite(total) ? money.format(total / 100) : '—';
+}
+
+// Photos represent the linked model or a typical example of a generic demo item.
+const photoExamples = [
+  [/^Dell Precision/i, 'Dell Precision 3680', 'https://www.dell.com/en-gb/shop/dell-desktop-und-all-in-one-pcs/spd/precisiontower3680', 'https://i.dell.com/is/image/DellContent/content/dam/ss2/page-specific/dell-homepage/apj/promo-carousel/show-sb-dell-precision-3680-bk-u2723qe-gy-uhp-2501-11-ch-promo-carousel-1610x906.jpg?hei=180&wid=320'],
+  [/^Dell OptiPlex/i, 'Dell OptiPlex 7020', 'https://www.dell.com/support/home/en-uk/product-support/product/optiplex-7020-small-ff/docs', 'https://www.dmi.es/reasons/153/108551/79409773/dell-optiplex-small-form-factor-7020-180w-tpm-i5-14500-8gb-512gb-ssd-w11-pro_108551.jpg'],
+  [/^Dell (?:24-inch monitor|office monitor · 24-inch FHD$)/i, 'Dell P2425H', 'https://www.dell.com/en-uk/shop/p2425h-monitor/apd/210-bnsf/', 'https://img.danawa.com/prod_img/500000/286/562/img/63562286_2.jpg?_v=20240822162917'],
+  [/^HP EliteBook/i, 'HP EliteBook 840 G11', 'https://h20195.www2.hp.com/v2/getpdf.aspx/4AA8-3656ENW.pdf', 'https://media.ldlc.com/r1600/ld/products/00/06/05/53/LD0006055380_0006208808.jpg'],
+  [/^Cisco Catalyst.*switch/i, 'Cisco Catalyst 9200', 'https://www.cisco.com/site/us/en/products/networking/switches/catalyst-9200-series-switches/index.html', 'https://media.bechtle.com/is/180712/1c4b3d4ee288fc9434f5175bf56070570/c3/-/a953f02f5bb449bda8717f1095705e65?quality=75&version=0&x=3840'],
+  [/Cat6.*patch lead/i, 'StarTech Cat6 patch lead', 'https://www.startech.com/en-gb/cables/45pat1mbl', 'https://pisces.bbystatic.com/image2/BestBuy_US/images/products/fb95543e-8374-463b-ac7e-5c1cc4bd923a.jpg%3BmaxHeight%3D1920%3BmaxWidth%3D900?format=webp'],
+  [/OM4.*LC–LC/i, 'StarTech OM4 fibre lead', 'https://www.startech.com/en-gb/cables', 'https://media.ldlc.com/r1600/ld/products/00/06/22/87/LD0006228719.jpg'],
+  [/open.frame.*rack|wall.mounted network rack/i, 'StarTech wall-mount rack', 'https://www.startech.com/en-gb/server-management', 'https://content.etilize.com/Alternate-Image7/1023748210.jpg'],
+  [/office desk|sit-stand desk/i, 'IKEA IDÅSEN desk', 'https://www.ikea.com/gb/en/cat/desks-computer-desks-20649/', 'https://www.ikea.com.tw/dairyfarm/tw/images/365/0736567_PE740621_S5.jpg'],
+  [/^Blue ballpoint pen/i, 'BIC Cristal blue pen', 'https://www.bic.com/', 'https://cultpens.com/cdn/shop/products/BC64325-BU-ZZZ_BIC-Cristal-Original-Ballpoint-Pen-Blue_P3.jpg?v=1689686723&width=900']
+];
+const manufacturerSites = {
+  Dell: 'https://www.dell.com/en-uk/shop',
+  HP: 'https://www.hp.com/gb-en/shop',
+  Cisco: 'https://www.cisco.com/site/uk/en/products/index.html',
+  Lenovo: 'https://www.lenovo.com/gb/en/',
+  LG: 'https://www.lg.com/uk/',
+  Samsung: 'https://www.samsung.com/uk/',
+  AOC: 'https://www.aoc.com/uk/',
+  Philips: 'https://www.philips.co.uk/',
+  BenQ: 'https://www.benq.eu/en-uk/index.html',
+  ViewSonic: 'https://www.viewsonic.com/uk/',
+  Iiyama: 'https://iiyama.com/gb_en/'
+};
+
+const genericPictures = {
+  laptop: '<rect x="15" y="9" width="50" height="35" rx="3"/><path d="M15 44 8 53h64l-7-9M35 49h10"/>',
+  desktop: '<rect x="50" y="8" width="20" height="45" rx="3"/><path d="M55 15h10m-10 6h10m-6 24h2M22 43v8m-10 0h20"/><rect x="5" y="14" width="35" height="29" rx="3"/>',
+  monitor: '<rect x="9" y="8" width="62" height="36" rx="3"/><path d="M40 44v10m-13 0h26M14 38h52"/>',
+  cable: '<path d="M20 25v13a12 12 0 0 0 24 0V26a8 8 0 0 1 16 0v9M13 15h14v10H13zm42 20h10v10H55zM16 9v6m8-6v6m34 30v6m4-6v6"/>',
+  switch: '<rect x="7" y="19" width="66" height="25" rx="4"/><path d="M14 27h7v8h-7zm11 0h7v8h-7zm11 0h7v8h-7zm11 0h7v8h-7zm13 2h6m-6 5h6"/>',
+  rack: '<rect x="24" y="5" width="32" height="54" rx="3"/><path d="M29 13h22v10H29zm0 15h22v10H29zm0 15h22v10H29z"/>',
+  desk: '<path d="M6 20h68v7H6zm8 7v28m52-28v28M14 44h17m0-17v17m-9-9h5"/>',
+  chair: '<rect x="27" y="8" width="24" height="26" rx="4"/><path d="M28 34 20 42h37l-6-8M39 42v13m-13 0h26"/>',
+  stationery: '<path d="M12 10h37v43H12zm8 8h20m-20 8h20m-20 8h14m18 14 12-29 5 2-12 29-7 4z"/>',
+  printer: '<path d="M24 25V8h32v17M23 42H11V25h58v17H57M23 37h34v18H23zm33-5h5m-31 12h18"/>',
+  storage: '<rect x="19" y="9" width="42" height="46" rx="5"/><circle cx="40" cy="28" r="10"/><path d="m40 28 11 13m-23 7h5"/>',
+  equipment: '<path d="m16 20 24-10 24 10v26L40 56 16 46zm0 0 24 11 24-11M40 31v25m-12-41 24 10"/>'
+};
+
+function genericPicture(name, group) {
+  const rules = [
+    [/patch lead|fibre|\bcable\b|ethernet lead/i, 'cable'],
+    [/laptop|elitebook|thinkpad|latitude/i, 'laptop'],
+    [/workstation|desktop pc|\bdesktop\b(?! network)|optiplex/i, 'desktop'],
+    [/monitor|display(?! cable)/i, 'monitor'],
+    [/rack|cabinet/i, 'rack'],
+    [/network switch|\bswitch\b|router|access point/i, 'switch'],
+    [/desk|meeting table/i, 'desk'],
+    [/chair/i, 'chair'],
+    [/printer|toner|cartridge/i, 'printer'],
+    [/ssd|storage|hard drive/i, 'storage']
+  ];
+  const categoryPictures = {'Office stationery': 'stationery', 'Cisco networking': 'switch',
+    'Wi-Fi and network hardware': 'switch', 'Fibre optic cables': 'cable', 'Network cables': 'cable',
+    'Desks and office furniture': 'desk', 'Printers and supplies': 'printer', 'Storage and backup': 'storage'};
+  const kind = rules.find(([pattern]) => pattern.test(name))?.[1] ?? categoryPictures[group] ?? 'equipment';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64">' +
+    '<rect width="80" height="64" rx="8" fill="#e9f4fc"/>' +
+    '<g fill="none" stroke="#245476" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">' +
+    genericPictures[kind] + '</g></svg>';
+  return 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
+
+function updateProductMedia(name) {
+  const example = photoExamples.find(([pattern]) => pattern.test(name));
+  const brand = name.split(' ')[0];
+  const link = byId('manufacturer-link');
+  const photo = byId('product-image');
+  const caption = byId('photo-caption');
+  const website = example?.[2] ?? manufacturerSites[brand];
+  link.hidden = !website;
+  if (website) {
+    link.href = website;
+    link.textContent = example ? 'Manufacturer information · ' + example[1] : 'Visit ' + brand;
+  }
+  photo.hidden = false;
+  const showGeneric = () => {
+    photo.onerror = null;
+    caption.textContent = 'Generic product illustration';
+    photo.alt = 'Generic illustration for ' + name;
+    photo.src = genericPicture(name, category.value);
+  };
+  if (!example) {
+    showGeneric();
+    return;
+  }
+  caption.textContent = 'Example photo · ' + example[1];
+  photo.alt = example[1] + ' example product photo';
+  photo.onerror = showGeneric;
+  photo.src = example[3];
+}
+
+function productDescription(product, group) {
+  const [code, name, , summary] = product;
+  const [base, option] = name.split(' · ');
+  const size = base.match(/\b\d+(?:\.\d+)?(?:-inch|-metre|-port|U)\b/i)?.[0];
+  const quantityOrSize = option ?? size;
+  const specs = {
+    'DELL-MON-024': 'Display: 24-inch class\nResolution: Full HD (1920 × 1080)',
+    'DELL-MON-022': 'Display: 22-inch class\nResolution: Full HD (1920 × 1080)'
+  };
+  return [
+    base,
+    summary.split('. Catalogue option:')[0].replace(/[.]?$/, '.'),
+    specs[code] ?? (quantityOrSize ? 'Size / configuration: ' + quantityOrSize : ''),
+    'Category: ' + group,
+    'Catalogue SKU: ' + code
+  ].filter(Boolean).join('\n');
+}
+
+// Simulated catalogue availability. Alternatives are suggestions for the demo.
+const stockAlternatives = {
+  'ISR4331': 'ISR4351',
+  'C8200L-1N-4T': 'C8200-1N-4T',
+  'DELL-MON-024': 'DSP-002',
+  'CAT6-03M': 'NET-016',
+  'RACK-09U': 'RK-001'
+};
+
+function updateStock(product) {
+  const stock = byId('product-stock');
+  const button = byId('use-alternative');
+  const alternativeCode = stockAlternatives[product?.[0]];
+  const alternative = catalogue[category.value]?.find(([code]) => code === alternativeCode);
+  stock.textContent = !product ? '' : alternativeCode ? 'Out of stock · Demo availability' : 'In stock · Demo availability';
+  button.hidden = !alternative;
+  button.onclick = null;
+  if (!alternative) return;
+  button.textContent = 'Select alternative · ' + alternative[1] + ' · ' + money.format(alternative[2] / 100);
+  button.onclick = () => {
+    item.value = alternative[0];
+    updateProduct();
+    byId('product-stock').focus();
+  };
+}
+
+function updateProduct() {
+  const product = selectedProduct();
+  byId('product-panel').hidden = !product;
+  updateStock(product);
+  refreshSubmitButton();
+  sku.value = product?.[0] ?? '';
+  price.value = product ? (product[2] / 100).toFixed(2) : '';
+  description.value = product ? productDescription(product, category.value) : '';
+  if (product) {
+    updateProductMedia(product[1]);
+    byId('product-name').textContent = product[1];
+    byId('product-code').textContent = product[0];
+  }
+  updateTotal();
+}
+
+function updateItemOptions() {
+  const products = catalogue[category.value] ?? [];
+  item.disabled = !products.length;
+  setOptions(item, category.value ? 'Choose an item' : 'Choose a category first',
+    products.map(([code, name]) => [code, name]));
+}
+
+function showSearchResults() {
+  const query = itemSearch.value.trim().toLowerCase();
+  const results = byId('search-results');
+  const count = byId('search-count');
+  results.replaceChildren();
+  results.hidden = true;
+  count.textContent = '';
+  if (!query || isAdHoc()) return;
+  const terms = query.split(/\s+/);
+  const matches = Object.entries(catalogue).flatMap(([group, products]) => products
+    .filter(([code, name]) => terms.every(term => (code + ' ' + name).toLowerCase().includes(term)))
+    .map(([code, name]) => ({group, code, name})));
+  const limit = 40;
+  count.textContent = matches.length ? matches.length + ' matching items' +
+    (matches.length > limit ? ' · refine your search to narrow the first ' + limit : '') : 'No matching items';
+  for (const {group, code, name} of matches.slice(0, limit)) {
+    const button = element('button', name);
+    button.className = 'search-hit';
+    button.type = 'button';
+    button.append(element('small', code + ' · ' + group));
+    button.addEventListener('click', () => {
+      category.value = group;
+      updateItems();
+      item.value = code;
+      updateProduct();
+      item.focus();
+    });
+    const row = element('li', '');
+    row.append(button);
+    results.append(row);
+  }
+  results.hidden = !matches.length;
+}
+
+function updateItems() {
+  const manual = isAdHoc();
+  byId('catalogue-item').hidden = manual;
+  byId('custom-item').hidden = !manual;
+  byId('catalogue-search').hidden = manual;
+  item.disabled = manual || !category.value;
+  customItem.disabled = !manual;
+  for (const control of [sku, price, description]) control.readOnly = !manual;
+  customItem.value = '';
+  itemSearch.value = '';
+  item.value = '';
+  updateItemOptions();
+  updateProduct();
+  showSearchResults();
+}
+
+function nextReference(requests) {
+  const next = requests.reduce((highest, request) => {
+    const match = /^OB-(\d+)$/.exec(request.reference);
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0) + 1;
+  return 'OB-' + String(next).padStart(4, '0');
+}
+
+
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function notify(request, at) {
+  const stage = stages[request.stage];
+  if (stage && !request.rejected) {
+    const from = request.history.at(-1).role;
+    request.notifications.push({role: stage.role, from, action: stage.action, stage: request.stage, at});
+  }
+}
+
+function save(requests, feedback) {
+  localStorage.setItem(key, JSON.stringify(requests));
+  render();
+  message.textContent = feedback;
+}
+
+function prices() {
+  const price = form.elements.price.valueAsNumber;
+  const quantity = form.elements.quantity.valueAsNumber;
+  const pence = Math.round(price * 100);
+  return {pence, quantity, total: pence * quantity};
+}
+
+function nextOrderReference(requests) {
+  const highest = requests.reduce((max, request) => {
+    const references = [request.orderReference, ...request.history
+      .filter(entry => entry.action === 'Ordered').map(entry => entry.note)];
+    for (const reference of references) {
+      const match = /^PO-?(\d+)$/i.exec(reference ?? '');
+      if (match) max = Math.max(max, Number(match[1]));
+    }
+    return max;
+  }, 0);
+  return 'PO-' + String(highest + 1).padStart(4, '0');
+}
+
+function dateOnly(value) {
+  return new Date(value + 'T00:00:00').toLocaleDateString('en-GB', {dateStyle: 'medium'});
+}
+
+function advance(reference, expectedStage, action, note, actor, eta) {
+  const requests = read();
+  const request = requests.find(entry => entry.reference === reference);
+  const stage = stages[request?.stage];
+  if (!stage || request.rejected || request.stage !== expectedStage || stage.role !== role.value) {
+    render();
+    message.textContent = 'The request changed or this role cannot perform that action.';
+    return;
+  }
+  const at = new Date().toISOString();
+  if (action === 'Ordered') {
+    if (!eta) {
+      message.textContent = 'Enter the expected delivery date.';
+      return;
+    }
+    request.orderReference = nextOrderReference(requests);
+    request.eta = eta;
+    note = request.orderReference + ' · Expected delivery ' + dateOnly(eta);
+  }
+  request.history.push({role: role.value, actor, action, note, at});
+  request.rejected = action === 'Rejected';
+  if (!request.rejected) request.stage += 1;
+  notify(request, at);
+  if (!stage.label || action === 'Ordered') {
+    request.notifications.push({role: 'Requester', from: stage.role, action, note, at, informational: true});
+  }
+  save(requests, reference + ' · ' + status(request));
+  return true;
+}
+
+function addActions(card, request, stage, emailDialog) {
+  const actionForm = document.createElement('form');
+  const approval = !stage.label;
+  const ordering = stage.label === 'Mark ordered';
+  const label = element('label', ordering ? 'Expected delivery date' : approval ? 'Reason if rejecting' : stage.detail ?? 'Note (optional)');
+  const input = document.createElement('input');
+  input.type = ordering ? 'date' : 'text';
+  input.required = ordering;
+  input.maxLength = 250;
+  label.append(input);
+  actionForm.className = 'action-form';
+  const identity = emailFor(stage.role, request);
+  const actorLabel = element('p', stage.role + ' · ' + identity);
+  actionForm.append(actorLabel);
+  if (ordering) actionForm.append(element('p', 'Next purchase order · ' + nextOrderReference(read())));
+  const feedback = element('p', '');
+  feedback.setAttribute('role', 'status');
+  feedback.hidden = true;
+  actionForm.append(label, element('button', approval ? 'Approve' : stage.label));
+  actionForm.append(feedback);
+  if (approval) {
+    const reject = element('button', 'Reject');
+    reject.className = 'secondary';
+    reject.value = 'reject';
+    actionForm.append(reject);
+  }
+  actionForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const rejected = event.submitter?.value === 'reject';
+    const note = input.value.trim();
+    if (rejected && !note) {
+      feedback.textContent = 'Enter a rejection reason.';
+      feedback.hidden = false;
+      input.focus();
+      return;
+    }
+    const action = rejected ? 'Rejected' : approval ? 'Approved' : stage.label === 'Mark ordered'
+      ? 'Ordered' : stage.label === 'Mark delivered' ? 'Delivered' : 'Received';
+    run(() => {
+      const saved = advance(request.reference, request.stage, action, note, identity, ordering ? input.value : undefined);
+      if (!emailDialog) return;
+      if (saved) {
+        emailDialog.close();
+      } else {
+        actionForm.replaceChildren(element('p', 'This request is no longer awaiting your approval.'));
+      }
+    });
+  });
+  card.append(actionForm);
+}
+
+function openEmail(request, notice) {
+  const from = notice.from ?? 'OneBuy';
+  byId('email-subject').textContent = notice.action + ' · ' + request.reference;
+  byId('email-meta').replaceChildren(
+    element('p', 'From: ' + from + ' <' + emailFor(from, request) + '>'),
+    element('p', 'To: ' + notice.role + ' <' + emailFor(notice.role, request) + '>'),
+    element('p', 'Date: ' + date(notice.at)));
+  const body = byId('email-body');
+  body.replaceChildren(
+    element('p', notice.informational ? from + ' recorded this update.' : 'Purchase request update for ' + notice.role + '.'),
+    element('p', request.item + (request.quote ? '' : ' · Quantity ' + request.quantity) + ' · ' + money.format(request.total / 100)),
+    element('p', 'Current status: ' + status(request)));
+  if (request.quote) appendQuoteDetails(body, request);
+  if (notice.note) body.append(element('p', notice.note));
+  const dialog = byId('email-dialog');
+  const stage = stages[request.stage];
+  if (!notice.informational && !request.rejected && notice.stage === request.stage &&
+      stage && !stage.label && stage.role === notice.role && stage.role === role.value) {
+    body.append(element('p', 'Purchase justification: ' + request.justification));
+    addActions(body, request, stage, dialog);
+  }
+  dialog.showModal();
+}
+
+function receiptDate(request) {
+  return request.history.findLast(entry => entry.action === 'Received')?.at ?? '';
+}
+
+function displayOrderReference(request) {
+  return request.orderReference ?? request.history.findLast(entry => entry.action === 'Ordered')?.note ?? '';
+}
+
+function requestColour(request) {
+  if (request.rejected) return 'rejected';
+  if (receiptDate(request) || !stages[request.stage]) return 'received';
+  if (displayOrderReference(request)) return 'ordered';
+  if (request.stage >= 2) return 'approved';
+  return 'requested';
+}
+
+const views = {requests: 'requests-view', inbox: 'inbox-view', new: 'submission'};
+function showView(current) {
+  for (const [name, section] of Object.entries(views)) {
+    byId(section).hidden = name !== current;
+    const button = byId('nav-' + name);
+    if (name === current) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+}
+
+function render() {
+  const requests = read();
+  const list = byId('requests');
+  const inbox = byId('inbox');
+  const activeRole = role.value;
+  byId('active-role-label').textContent = activeRole;
+  const visible = requests.filter(request => filter.value === 'all' ||
+    (!request.rejected && stages[request.stage]?.role === activeRole));
+  byId('nav-new').hidden = activeRole !== 'Requester';
+  for (const button of byId('role-options').children) {
+    button.setAttribute('aria-pressed', String(button.value === activeRole));
+  }
+  list.replaceChildren();
+  byId('inbox-heading').textContent = activeRole + ' inbox';
+  byId('inbox-address').textContent = roleEmails[activeRole] ?? 'Simulated emails for purchase requesters.';
+  inbox.replaceChildren();
+  if (visible.length) {
+    const columns = element('div', '');
+    columns.className = 'request-summary request-heading';
+    for (const label of ['Ref', 'Item', 'Total', 'Requester', 'Status', 'Raised']) {
+      const column = element('span', label);
+      if (label === 'Total') column.className = 'request-amount';
+      columns.append(column);
+    }
+    list.append(columns);
+  }
+  for (const request of visible.toReversed()) {
+    const stage = stages[request.stage];
+    const card = document.createElement('details');
+    card.className = 'request-entry';
+    card.id = request.reference;
+    const details = document.createElement('div');
+    details.className = 'request-body';
+    for (const [index, field] of fields.entries()) {
+      if (request.quote && ['item', 'sku', 'description'].includes(field)) continue;
+      details.append(element('p', labels[index] + ' · ' + request[field]));
+    }
+    if (request.quote) appendQuoteDetails(details, request);
+    else details.append(element('p', 'Quantity ' + request.quantity + ' × ' + money.format(request.pence / 100)));
+    const history = document.createElement('ol');
+    for (const entry of request.history) {
+      history.append(element('li', date(entry.at) + ' · ' + (entry.actor ? entry.actor + ' (' + entry.role + ')' : entry.role) + ' · ' + entry.action +
+        (entry.note ? ' · ' + entry.note : '')));
+    }
+    details.append(history);
+    const summary = element('summary', '');
+    summary.className = 'request-summary';
+    const reference = element('span', request.reference);
+    reference.className = 'request-ref';
+    const amount = element('span', money.format(request.total / 100));
+    amount.className = 'request-amount';
+    const statusCell = element('span', '');
+    const badge = element('span', status(request));
+    badge.className = 'request-status ' + requestColour(request);
+    statusCell.append(badge);
+    const raised = request.history.find(entry => entry.action === 'Submitted')?.at;
+    summary.append(reference, element('span', request.item), amount, element('span', request.requester),
+      statusCell, element('span', raised ? date(raised) : '—'));
+    const received = receiptDate(request);
+    const orderReference = displayOrderReference(request);
+    if (orderReference) details.append(element('p', 'Purchase order · ' + orderReference));
+    if (request.eta) details.append(element('p', 'Delivery ETA · ' + dateOnly(request.eta)));
+    if (received) details.append(element('p', 'Date received · ' + date(received)));
+    if (!request.rejected && stage?.role === activeRole) addActions(details, request, stage);
+    card.append(summary, details);
+    list.append(card);
+  }
+  if (!list.children.length) {
+    const empty = element('p', 'No requests to show.');
+    empty.className = 'empty-requests';
+    list.append(empty);
+  }
+  for (const request of requests.toReversed()) {
+    for (const notice of request.notifications.filter(entry => entry.role === activeRole).toReversed()) {
+      const pending = !request.rejected && request.stage === notice.stage;
+      const email = element('li', '');
+      const link = element('button', notice.action + ' · ' + request.reference + ' · ' + request.item);
+      link.className = 'email-link';
+      link.append(element('small', (notice.from ?? 'OneBuy') + ' · ' +
+        (notice.informational ? '' : (pending ? 'Pending' : 'Closed') + ' · ') + date(notice.at)));
+      link.addEventListener('click', () => openEmail(request, notice));
+      email.append(link);
+      inbox.append(email);
+    }
+  }
+  if (!inbox.children.length) {
+    const empty = activeRole === 'Purchasing'
+      ? 'No Purchasing emails yet. Requests appear here after the Budget Manager approves them.'
+      : 'No emails for ' + activeRole + ' yet.';
+    inbox.append(element('li', empty));
+  }
+}
+
+function run(action) {
+  try {
+    action();
+  } catch (error) {
+    message.textContent = 'OneBuy could not complete the action. Check that browser storage is available.';
+    console.error(error);
+  }
+}
+
+function csvCell(value) {
+  let text = String(value);
+  if (/^(?:\s*[=+@\-]|[\t\r\n])/u.test(text)) text = "'" + text;
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+const setup = byId('setup-dropdown');
+const setupToggle = byId('setup-toggle');
+for (const name of new Set(['Requester', ...stages.map(stage => stage.role)])) {
+  role.append(new Option(name, name));
+  const button = element('button', name);
+  button.type = 'button';
+  button.value = name;
+  button.addEventListener('click', () => {
+    role.value = name;
+    if (name !== 'Requester' && !byId('submission').hidden) showView('requests');
+    setup.open = false;
+    setupToggle.focus();
+    run(render);
+  });
+  byId('role-options').append(button);
+}
+for (const view of Object.keys(views)) {
+  byId('nav-' + view).addEventListener('click', () => {
+    if (view === 'inbox') run(render);
+    showView(view);
+  });
+}
+document.addEventListener('click', event => {
+  if (setup.open && !setup.contains(event.target)) setup.open = false;
+});
+setup.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && setup.open) {
+    setup.open = false;
+    setupToggle.focus();
+  }
+});
+byId('reset-demo').addEventListener('click', () => {
+  setup.open = false;
+  setupToggle.focus();
+  byId('reset-dialog').showModal();
+});
+byId('confirm-reset').addEventListener('click', () => run(() => {
+  localStorage.removeItem(key);
+  form.reset();
+  clearQuoteDraft();
+  requester.value = signedInName;
+  updateItems();
+  role.value = 'Requester';
+  filter.value = 'all';
+  byId('reset-dialog').close();
+  render();
+  showView('requests');
+  byId('nav-requests').focus();
+  message.textContent = 'Demo reset. You can submit a new request.';
+}));
+filter.addEventListener('change', () => run(render));
+window.addEventListener('storage', event => {
+  if (event.key === key || event.key === null) run(render);
+});
+const loginForm = byId('login-form');
+function showSession() {
+  const signedIn = Boolean(signedInName);
+  byId('login-screen').hidden = signedIn;
+  byId('workspace').hidden = !signedIn;
+  byId('app-nav').hidden = !signedIn;
+  byId('signed-in-name').textContent = signedInName;
+  requester.value = signedInName;
+}
+
+loginForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const name = byId('login-name').value.trim();
+  if (!name || !byId('login-password').value) {
+    byId('login-error').textContent = 'Enter your name and a demo password.';
+    return;
+  }
+  signedInName = name;
+  loginForm.reset();
+  byId('login-error').textContent = '';
+  role.value = 'Requester';
+  filter.value = 'all';
+  showSession();
+  showView('requests');
+  run(render);
+  byId('nav-requests').focus();
+});
+
+byId('sign-out').addEventListener('click', () => {
+  signedInName = '';
+  message.textContent = '';
+  byId('setup-dropdown').open = false;
+  form.reset();
+  clearQuoteDraft();
+  updateItems();
+  showSession();
+  byId('login-name').focus();
+});
+function quoteTextRows(items) {
+  const rows = [];
+  for (const item of items) {
+    if (!item.str?.trim() || !item.transform) continue;
+    const [, , , , x, y] = item.transform;
+    let row = rows.find(entry => Math.abs(entry.y - y) <= 2);
+    if (!row) {
+      row = {y, cells: []};
+      rows.push(row);
+    }
+    row.cells.push({x, text: item.str.trim()});
+  }
+  return rows.sort((a, b) => b.y - a.y)
+    .map(row => row.cells.sort((a, b) => a.x - b.x));
+}
+
+function quoteColumn(label) {
+  const key = label.toLowerCase().replace(/[^a-z]/g, '');
+  if (/^(?:item|itemname|description|itemdescription|product|productdescription)$/.test(key)) return 'item';
+  if (/^(?:sku|partno|partnumber|partcode|productcode|itemcode|code|mpn)$/.test(key)) return 'sku';
+  if (/^(?:qty|quantity|units)$/.test(key)) return 'quantity';
+  if (/^(?:unitprice|unitcost|priceeach|unitpricegbp|rate)$/.test(key)) return 'price';
+  if (/^(?:linetotal|total|amount|extendedprice|netamount)$/.test(key)) return 'total';
+  return '';
+}
+
+function parseQuotePages(pages) {
+  const quote = {supplier: '', reference: '', lines: [], skipped: 0};
+  let columns = [];
+  for (const items of pages) {
+    for (const row of quoteTextRows(items)) {
+      const text = row.map(cell => cell.text).join(' ');
+      const supplier = /^supplier\s*[:#]\s*(.+)$/i.exec(text);
+      const reference = /^quote\s*(?:ref(?:erence)?\.?|no\.?|number)\s*[:#]\s*(.+)$/i.exec(text);
+      if (supplier) quote.supplier ||= supplier[1];
+      if (reference) quote.reference ||= reference[1];
+
+      const header = row.map(cell => ({...cell, key: quoteColumn(cell.text)})).filter(cell => cell.key);
+      if (['item', 'quantity', 'price'].every(key => header.some(cell => cell.key === key))) {
+        columns = header;
+        continue;
+      }
+      if (/^(?:sub\s*total|total|net total|grand total|vat(?:\s|$)|terms|valid until)\b/i.test(text)) {
+        columns = [];
+        continue;
+      }
+      if (!columns.length) continue;
+      const values = {};
+      for (const cell of row) {
+        const column = columns.findLast(entry => cell.x >= entry.x - 5);
+        if (column) values[column.key] = [values[column.key], cell.text].filter(Boolean).join(' ');
+      }
+      if (!values.quantity && !values.price) continue;
+      const quantity = /^\d+$/.test(values.quantity ?? '') ? Number(values.quantity) : NaN;
+      const rawPrice = (values.price ?? '').replace(/^(?:GBP|£)\s*/i, '').replace(/,/g, '');
+      const pence = /^\d+(?:\.\d{1,2})?$/.test(rawPrice) ? Math.round(Number(rawPrice) * 100) : NaN;
+      if (!values.item || !Number.isInteger(quantity) || quantity < 1 || quantity > 100000 ||
+          !Number.isSafeInteger(pence) || pence < 1 || pence > 100000000) {
+        quote.skipped++;
+        continue;
+      }
+      quote.lines.push({item: values.item, sku: values.sku ?? '', quantity, pence});
+    }
+  }
+  return quote;
+}
+
+let quoteDraft = null;
+let quoteReadId = 0;
+let quoteLoading = false;
+let pdfReader;
+const quoteFile = byId('quote-file');
+const quoteStatus = byId('quote-status');
+const quoteLines = byId('quote-lines');
+
+async function readQuotePdf(file) {
+  const base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/';
+  pdfReader ??= import(base + 'pdf.min.mjs').catch(error => {
+    pdfReader = undefined;
+    throw error;
+  });
+  const pdfjs = await pdfReader;
+  pdfjs.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+  const task = pdfjs.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false});
+  try {
+    const pdf = await task.promise;
+    if (pdf.numPages > 30) throw new Error('Use a quote with 30 pages or fewer.');
+    const pages = [];
+    for (let page = 1; page <= pdf.numPages; page++) {
+      pages.push((await (await pdf.getPage(page)).getTextContent()).items);
+    }
+    return parseQuotePages(pages);
+  } finally {
+    await task.destroy().catch(() => {});
+  }
+}
+
+function quoteLineValues() {
+  return [...quoteLines.children].map(row => {
+    const get = key => row.querySelector('[data-quote-field="' + key + '"]');
+    return {
+      item: get('item').value.trim(),
+      sku: get('sku').value.trim(),
+      quantity: get('quantity').valueAsNumber,
+      pence: Math.round(get('price').valueAsNumber * 100)
+    };
+  });
+}
+
+function addQuoteLine(line = {}) {
+  const row = element('div', '');
+  row.className = 'quote-line';
+  for (const [key, labelText, limit] of [
+    ['item', 'Item / description', 180], ['sku', 'SKU / part number', 100],
+    ['quantity', 'Quantity', 100000], ['price', 'Unit price (£)', 1000000]
+  ]) {
+    const label = element('label', labelText);
+    const input = document.createElement('input');
+    input.dataset.quoteField = key;
+    input.required = key !== 'sku';
+    if (key === 'price' || key === 'quantity') {
+      input.type = 'number';
+      input.min = key === 'price' ? '0.01' : '1';
+      input.step = input.min;
+      input.max = limit;
+    } else {
+      input.maxLength = limit;
+    }
+    input.value = key === 'price' ? (line.pence ? (line.pence / 100).toFixed(2) : '') : line[key] ?? '';
+    label.append(input);
+    row.append(label);
+  }
+  const remove = element('button', 'Remove');
+  remove.type = 'button';
+  remove.className = 'secondary';
+  remove.addEventListener('click', () => {
+    row.remove();
+    if (!quoteLines.children.length) addQuoteLine();
+    updateTotal();
+  });
+  row.append(remove);
+  quoteLines.append(row);
+  return row;
+}
+
+function setQuoteDraft(draft) {
+  quoteDraft = draft;
+  byId('quote-draft').hidden = !draft;
+  quoteLines.replaceChildren();
+  byId('quote-supplier').value = draft?.supplier ?? '';
+  byId('quote-reference').value = draft?.reference ?? '';
+  byId('catalogue-fields').hidden = Boolean(draft);
+  byId('catalogue-fields').disabled = Boolean(draft);
+  if (draft) (draft.lines.length ? draft.lines : [{}]).forEach(addQuoteLine);
+  refreshSubmitButton();
+  updateTotal();
+}
+
+function clearQuoteDraft() {
+  quoteReadId++;
+  quoteLoading = false;
+  quoteFile.value = '';
+  quoteStatus.textContent = '';
+  setQuoteDraft(null);
+}
+
+function refreshSubmitButton() {
+  byId('submit-request').disabled = quoteLoading || (!quoteDraft && Boolean(stockAlternatives[selectedProduct()?.[0]]));
+}
+
+function requestLines(request) {
+  return request.lines ?? [{item: request.item, sku: request.sku, quantity: request.quantity, pence: request.pence}];
+}
+
+function appendQuoteDetails(parent, request) {
+  const {supplier, reference, filename} = request.quote;
+  parent.append(element('p', [supplier, reference, filename].filter(Boolean).join(' · ')));
+  const list = element('ul', '');
+  for (const line of requestLines(request)) {
+    list.append(element('li', [line.item, line.sku, line.quantity + ' × ' + money.format(line.pence / 100),
+      money.format(line.quantity * line.pence / 100)].filter(Boolean).join(' · ')));
+  }
+  parent.append(list);
+}
+
+quoteLines.addEventListener('input', updateTotal);
+byId('quote-add').addEventListener('click', () => addQuoteLine().querySelector('input').focus());
+byId('quote-clear').addEventListener('click', clearQuoteDraft);
+quoteFile.addEventListener('change', async () => {
+  const file = quoteFile.files[0];
+  if (!file) return;
+  if (!/\.pdf$/i.test(file.name) || file.size > 15 * 1024 * 1024) {
+    quoteStatus.textContent = 'Choose a PDF up to 15 MB.';
+    return;
+  }
+  const readId = ++quoteReadId;
+  quoteLoading = true;
+  setQuoteDraft({filename: file.name, lines: []});
+  quoteStatus.textContent = 'Reading ' + file.name + '…';
+  try {
+    const parsed = await readQuotePdf(file);
+    if (readId !== quoteReadId) return;
+    setQuoteDraft({...parsed, filename: file.name});
+    quoteStatus.textContent = parsed.lines.length
+      ? 'Imported ' + parsed.lines.length + ' line item(s). Check every line and the total against the quote.' +
+        (parsed.skipped ? ' Some rows could not be read. Add any missing items.' : '')
+      : 'No line items could be read. Enter the quote items below. Scanned PDFs require manual entry.';
+  } catch {
+    if (readId === quoteReadId) quoteStatus.textContent =
+      'This PDF could not be read. Enter the quote items below or try a text-based PDF with an internet connection.';
+  } finally {
+    if (readId === quoteReadId) {
+      quoteLoading = false;
+      refreshSubmitButton();
+    }
+  }
+});
+
+setOptions(centre, 'Choose a cost centre', costCentres.map(([code, name]) => [code, code + ' · ' + name]));
+setOptions(category, 'Choose a category', [...Object.keys(catalogue), 'Ad hoc'].map(name => [name, name]));
+updateItems();
+category.addEventListener('change', updateItems);
+item.addEventListener('change', updateProduct);
+itemSearch.addEventListener('input', showSearchResults);
+itemSearch.addEventListener('keydown', event => {
+  if (event.key === 'Enter') event.preventDefault();
+});
+price.addEventListener('input', updateTotal);
+form.elements.quantity.addEventListener('input', updateTotal);
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  run(() => {
+    if (!signedInName || role.value !== 'Requester' || !form.reportValidity()) return;
+    if (quoteLoading) return;
+    const justification = form.elements.justification.value.trim();
+    if (!justification) {
+      message.textContent = 'Enter a purchase justification.';
+      return;
+    }
+    const values = {requester: signedInName, centre: centre.value, justification};
+    if (quoteDraft) {
+      const lines = quoteLineValues();
+      if (lines.some(line => !line.item)) {
+        quoteStatus.textContent = 'Enter an item name on every line.';
+        return;
+      }
+      const quote = {
+        filename: quoteDraft.filename,
+        supplier: byId('quote-supplier').value.trim(),
+        reference: byId('quote-reference').value.trim()
+      };
+      Object.assign(values, {
+        item: quote.reference ? 'Quote ' + quote.reference : quote.supplier || quote.filename,
+        lines, quote,
+        total: lines.reduce((sum, line) => sum + line.pence * line.quantity, 0)
+      });
+    } else {
+      const product = isAdHoc()
+        ? [sku.value.trim(), customItem.value.trim(), prices().pence, description.value.trim()]
+        : selectedProduct();
+      if (!product) {
+        message.textContent = 'Choose an item from the catalogue.';
+        return;
+      }
+      const [partNumber, name, pence, itemDescription] = product;
+      if (!isAdHoc() && stockAlternatives[partNumber]) {
+        message.textContent = 'This item is out of stock. Select the suggested alternative or another item.';
+        return;
+      }
+      if (!partNumber || !name || (isAdHoc() && !itemDescription)) {
+        message.textContent = 'Complete every field using more than whitespace.';
+        return;
+      }
+      const quantity = form.elements.quantity.valueAsNumber;
+      Object.assign(values, {
+        item: name, sku: partNumber, pence, quantity, total: pence * quantity,
+        description: isAdHoc() ? itemDescription : productDescription(product, category.value)
+      });
+    }
+    const at = new Date().toISOString();
+    const requests = read();
+    const reference = nextReference(requests);
+    const request = {...values, reference, stage: 0, rejected: false, workflowVersion: 2,
+      history: [{role: 'Requester', actor: values.requester, action: 'Submitted', note: '', at}], notifications: []};
+    notify(request, at);
+    filter.value = 'all';
+    save([...requests, request], 'Request submitted · ' + reference);
+    showView('requests');
+    byId('nav-requests').focus();
+    form.reset();
+    clearQuoteDraft();
+    requester.value = signedInName;
+    updateItems();
+  });
+});
+
+byId('export').addEventListener('click', () => run(() => {
+  const header = ['Reference', ...labels, 'Unit price GBP', 'Quantity', 'Total GBP', 'Status',
+    'Next role', 'Purchase order', 'Expected delivery', 'Date received (UTC)', 'History (UTC)',
+    'Supplier', 'Quote reference', 'Quote filename', 'Request total GBP'];
+  const rows = read().flatMap(request => requestLines(request).map(line => [
+    request.reference, ...fields.map(field => ({...request, ...line, description: request.description ?? line.item})[field]),
+    (line.pence / 100).toFixed(2), line.quantity, (line.pence * line.quantity / 100).toFixed(2), status(request),
+    request.rejected ? '' : stages[request.stage]?.role ?? '',
+    displayOrderReference(request), request.eta ?? '', receiptDate(request),
+    request.history.map(entry => [entry.at, entry.role, entry.actor ?? '', entry.action, entry.note].join(' | ')).join('\n'),
+    request.quote?.supplier ?? '', request.quote?.reference ?? '', request.quote?.filename ?? '',
+    (request.total / 100).toFixed(2)
+  ]));
+  const csv = [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], {type: 'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'onebuy-requests.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}));
+run(render);
+</script>
+</html>
