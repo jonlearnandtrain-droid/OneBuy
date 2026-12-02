@@ -44,4 +44,14 @@
     </p>
   </section>
 </div>
+
+<form method="post" action="/setup/reset"
+      onsubmit="return confirm('Delete ALL requests, timelines and notifications? Demo users and limits are kept.');"
+      class="mt-6 bg-white rounded-xl shadow-sm border border-rose-200 p-6 flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <h2 class="font-semibold">Reset demo data</h2>
+    <p class="text-sm text-slate-500">Deletes all requests so the demo starts again at OB-0001. Demo users and limits are kept.</p>
+  </div>
+  <button class="px-4 py-2 rounded-lg border border-rose-300 text-rose-700 hover:bg-rose-50">Reset demo data</button>
+</form>
 {% endblock %}

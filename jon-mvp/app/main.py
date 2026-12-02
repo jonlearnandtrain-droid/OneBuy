@@ -6,7 +6,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import config, db, workflow
+from app import config, db, notifier, workflow
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -197,6 +197,16 @@ def setup_page(request: Request):
         "finance_limits": config.FINANCE_LIMITS,
         "threshold": config.SELF_PURCHASE_THRESHOLD,
     })
+
+
+@app.post("/setup/reset")
+def reset_demo(request: Request):
+    """Demo only: wipe all requests so the demo starts from a clean slate."""
+    db.reset_demo_data()
+    notifier.LOG_PATH.write_text("", encoding="utf-8")
+    response = RedirectResponse("/", status_code=303)
+    response.delete_cookie(USER_COOKIE)  # back to Alex Engineer
+    return response
 
 
 @app.get("/health")

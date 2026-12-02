@@ -112,6 +112,16 @@ def init_db():
         seed_users(conn)
 
 
+def reset_demo_data():
+    """Delete all requests, approvals, timeline and notifications (keeps users).
+
+    Reference numbers start again at OB-0001.
+    """
+    with get_conn() as conn:
+        for table in ("notifications", "events", "approvals", "requests"):
+            conn.execute("DELETE FROM {}".format(table))
+
+
 def list_users():
     with get_conn() as conn:
         return conn.execute(
