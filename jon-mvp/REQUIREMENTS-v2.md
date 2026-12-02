@@ -31,7 +31,7 @@ Priorities marked *(suggested)* are Claude's suggestions for Jon to confirm.
 | R8 | Attach a receipt / proof of delivery | Could *(suggested)* | S (after R7) |
 | R9 | PO number field for procurement | ✅ Done | S |
 | R10 | Show prices ex VAT, VAT and total | ✅ Done | M ⚠️ |
-| R11 | Auto-fill lines from a quote (AI) | Won't for now *(stretch)* | XL |
+| R11 | Auto-fill lines from a quote (AI) | ⏸️ On hold: needs paid API access | XL |
 | R12 | Look and feel inspired by u.cisco.com | Could *(suggested)* | M |
 | R13 | Metrics page: what's being bought | Could *(suggested)* | M |
 | R14 | Spot possible fraud, alert Deputy Director | Could *(suggested)* | L |
@@ -311,7 +311,32 @@ filled in for me, so that I don't have to type everything out.
   OK to send them to an AI service.
 - Depends on R1 (lines) and R7 (attachments).
 
-**Priority:** Won't for now *(stretch)* · **Size:** XL
+**Status: ⏸️ On hold (2 Dec 2026). Blocked on paid API access.**
+
+**Blocker (for the playback)**
+- **This can be built, but it needs paid access to the Claude API.** A Claude
+  Pro subscription covers the Claude app and Claude Code, not the API. The
+  API is billed separately (console.anthropic.com, prepaid credit, pay per
+  use). Estimated cost: roughly 1–3p per one-page quote.
+- **Data approval is still needed.** Quotes would be sent to Anthropic's API
+  to be read. Fine for demo quotes; real supplier quotes need a check with
+  the data protection / security team first.
+- **Technical note:** the app runs on Python 3.7, so it would use the last SDK
+  version that supports it (`anthropic` 0.38.0), or an upgrade to a newer
+  Python first.
+
+**How it would work once unblocked**
+- A "Fill in lines from quote" button next to the quote upload.
+- The quote (PDF or image) is sent to Claude, which returns each line as
+  structured data (type, item, SKU, quantity, unit price ex VAT).
+- The lines appear in the form for the requester to check and correct before
+  submitting. Nothing is submitted automatically.
+- The API key is kept in a private settings file that Git ignores. Without a
+  key, the button explains what's needed and the rest of the app still works.
+- Test file ready: `test-files/Quote BNQ-26-04417 Brackenfield Networks.pdf`
+  (10 lines, £280,608 inc VAT).
+
+**Priority:** On hold *(stretch)* · **Size:** XL
 
 ---
 
@@ -439,3 +464,4 @@ session gets summarised.
 | 2 Dec, afternoon | **Built R10 (VAT).** Prices entered ex VAT; form, request page and preview show subtotal, VAT @ 20% and total inc VAT; lists show total inc VAT; CSV has all three. Limits **and the £1,000 threshold** use the total inc VAT. 43 tests passing. |
 | 2 Dec, afternoon | **Threshold decision (Jon):** the £1,000 self-purchase threshold also uses the total **including VAT**. |
 | 2 Dec, afternoon | **Built R7 (attach supplier quote).** Optional; PDF, PNG, JPG, Word or Excel; up to 10 MB each and 5 per request (in `config.py`). The file's contents are checked, not just its name; files are stored under random names in `uploads/` (ignored by Git) and always downloaded, never opened as a web page. Quotes can be added or removed when editing a sent-back request. Two samples have a quote. Still to do for secure-by-design: virus scanning. 54 tests passing. |
+| 2 Dec, afternoon | **R11 paused (Jon).** Buildable, but needs paid Claude API access (Pro subscription doesn't cover the API; about 1–3p per quote) and data approval for real quotes. Moved the regroup to 15:30. |
