@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}New request · OneBuy{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-6">New purchase request</h1>
+
+{% if error %}
+<div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
+{% endif %}
+
+{% set input = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" %}
+
+<form method="post" action="/requests" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 grid gap-4 md:grid-cols-2">
+  <label class="block md:col-span-2">
+    <span class="text-sm font-medium">Item name *</span>
+    <input name="item_name" required value="{{ form.item_name or '' }}" class="{{ input }}">
+  </label>
+
+  <label class="block">
+    <span class="text-sm font-medium">SKU / part number</span>
+    <input name="sku" value="{{ form.sku or '' }}" class="{{ input }}">
+  </label>
+
+  <label class="block">
+    <span class="text-sm font-medium">Cost centre *</span>
+    <input name="cost_centre" required value="{{ form.cost_centre or '' }}" class="{{ input }}">
+  </label>
+
+  <label class="block md:col-span-2">
+    <span class="text-sm font-medium">Description</span>
+    <textarea name="description" rows="2" class="{{ input }}">{{ form.description or '' }}</textarea>
+  </label>
+
+  <label class="block">
+    <span class="text-sm font-medium">Price per unit (£) *</span>
+    <input name="unit_price" id="unit_price" required inputmode="decimal" placeholder="375.00" value="{{ form.unit_price or '' }}" class="{{ input }}">
+  </label>
+
+  <label class="block">
+    <span class="text-sm font-medium">Quantity *</span>
+    <input name="quantity" id="quantity" required type="number" min="1" step="1" value="{{ form.quantity or 1 }}" class="{{ input }}">
+  </label>
+
+  <div class="md:col-span-2 rounded-lg bg-slate-50 px-4 py-3 flex justify-between items-center">
+    <span class="text-sm text-slate-600">Total cost</span>
+    <span id="total" class="text-lg font-semibold tabular-nums">£0.00</span>
+  </div>
+
+  <label class="block md:col-span-2">
+    <span class="text-sm font-medium">Justification *</span>
+    <textarea name="justification" rows="3" required class="{{ input }}">{{ form.justification or '' }}</textarea>
+  </label>
+
+  <div class="md:col-span-2 flex justify-end gap-3">
+    <a href="/" class="px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-50">Cancel</a>
+    <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Submit request</button>
+  </div>
+</form>
+
+<script>
+  // Live total while typing (display only; the server does the real sum)
+  (function () {
+    var price = document.getElementById("unit_price");
+    var qty = document.getElementById("quantity");
+    var total = document.getElementById("total");
+    function update() {
+      var p = parseFloat((price.value || "").replace(/[£,]/g, "")) || 0;
+      var q = parseInt(qty.value, 10) || 0;
+      total.textContent = (p * q).toLocaleString("en-GB", { style: "currency", currency: "GBP" });
+    }
+    price.addEventListener("input", update);
+    qty.addEventListener("input", update);
+    update();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ req.reference }} · OneBuy{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+  <div>
+    <a href="/" class="text-sm text-slate-500 hover:text-indigo-700">← All requests</a>
+    <h1 class="text-2xl font-semibold">{{ req.reference }} · {{ req.item_name }}</h1>
+  </div>
+  <span class="px-3 py-1 rounded-full text-sm font-medium {{ req.status | status_colour }}">{{ req.status }}</span>
+</div>
+
+<div class="grid gap-6 md:grid-cols-3">
+  <section class="md:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+    <h2 class="font-semibold mb-4">Details</h2>
+    <dl class="grid grid-cols-3 gap-y-3 text-sm">
+      <dt class="text-slate-500">Requester</dt><dd class="col-span-2">{{ req.requester_name }}</dd>
+      <dt class="text-slate-500">SKU / part no.</dt><dd class="col-span-2">{{ req.sku or "–" }}</dd>
+      <dt class="text-slate-500">Description</dt><dd class="col-span-2 whitespace-pre-line">{{ req.description or "–" }}</dd>
+      <dt class="text-slate-500">Price per unit</dt><dd class="col-span-2 tabular-nums">{{ req.unit_price_pence | pence }}</dd>
+      <dt class="text-slate-500">Quantity</dt><dd class="col-span-2">{{ req.quantity }}</dd>
+      <dt class="text-slate-500">Total</dt><dd class="col-span-2 font-semibold tabular-nums">{{ req.total_pence | pence }}</dd>
+      <dt class="text-slate-500">Cost centre</dt><dd class="col-span-2">{{ req.cost_centre }}</dd>
+      <dt class="text-slate-500">Justification</dt><dd class="col-span-2 whitespace-pre-line">{{ req.justification }}</dd>
+      <dt class="text-slate-500">Route</dt>
+      <dd class="col-span-2">
+        {% if req.route == "self" %}Self-purchase (under £1,000, no procurement){% else %}Procurement{% endif %}
+      </dd>
+    </dl>
+  </section>
+
+  <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+    <h2 class="font-semibold mb-4">Timeline</h2>
+    <ol class="space-y-3 text-sm">
+      {% for e in events %}
+      <li class="border-l-2 border-indigo-200 pl-3">
+        <div class="font-medium">{{ e.action }}</div>
+        <div class="text-slate-500">{{ e.user_name or "System" }} · {{ e.at[:16] }}</div>
+        {% if e.note %}<div class="text-slate-600 mt-1">{{ e.note }}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+{% endblock %}

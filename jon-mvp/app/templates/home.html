@@ -1,47 +1,37 @@
 {% extends "base.html" %}
 {% block content %}
-<h1 class="text-2xl font-semibold mb-6">OneBuy setup</h1>
+<h1 class="text-2xl font-semibold mb-6">Purchase requests</h1>
 
-<div class="grid gap-6 md:grid-cols-2">
-  <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-    <h2 class="font-semibold mb-3">Demo users</h2>
-    <table class="w-full text-sm">
-      <thead class="text-left text-slate-500">
-        <tr><th class="py-1">Name</th><th>Role</th><th>Line manager</th></tr>
-      </thead>
-      <tbody>
-        {% for u in users %}
-        <tr class="border-t border-slate-100">
-          <td class="py-1">{{ u.name }}</td>
-          <td>{{ u.role_title }}</td>
-          <td class="text-slate-500">{{ u.line_manager or "–" }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </section>
-
-  <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-    <h2 class="font-semibold mb-3">Approval limits</h2>
-    <h3 class="text-sm font-medium text-slate-500 mt-2">Business</h3>
-    <ul class="text-sm">
-      {% for role, limit in business_limits %}
-      <li class="flex justify-between border-t border-slate-100 py-1">
-        <span>{{ role }}</span><span>{{ limit | money }}</span>
-      </li>
+{% if requests %}
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+  <table class="w-full text-sm">
+    <thead class="text-left text-slate-500 bg-slate-50">
+      <tr>
+        <th class="px-4 py-2">Ref</th>
+        <th class="px-4 py-2">Item</th>
+        <th class="px-4 py-2 text-right">Total</th>
+        <th class="px-4 py-2 hidden lg:table-cell">Requester</th>
+        <th class="px-4 py-2">Status</th>
+        <th class="px-4 py-2 hidden lg:table-cell">Raised</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in requests %}
+      <tr class="border-t border-slate-100 hover:bg-slate-50">
+        <td class="px-4 py-2 whitespace-nowrap"><a class="text-indigo-700 font-medium hover:underline" href="/requests/{{ r.id }}">{{ r.reference }}</a></td>
+        <td class="px-4 py-2">{{ r.item_name }}</td>
+        <td class="px-4 py-2 text-right tabular-nums whitespace-nowrap">{{ r.total_pence | pence }}</td>
+        <td class="px-4 py-2 hidden lg:table-cell">{{ r.requester_name }}</td>
+        <td class="px-4 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs font-medium {{ r.status | status_colour }}">{{ r.status }}</span></td>
+        <td class="px-4 py-2 text-slate-500 whitespace-nowrap hidden lg:table-cell">{{ r.created_at[:16] }}</td>
+      </tr>
       {% endfor %}
-    </ul>
-    <h3 class="text-sm font-medium text-slate-500 mt-4">Finance partner</h3>
-    <ul class="text-sm">
-      {% for role, limit in finance_limits %}
-      <li class="flex justify-between border-t border-slate-100 py-1">
-        <span>{{ role }}</span><span>{{ limit | money }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-    <p class="text-sm text-slate-500 mt-4">
-      Under {{ threshold | money }}: approved as normal, then bought by the requester (no procurement).
-    </p>
-  </section>
+    </tbody>
+  </table>
 </div>
+{% else %}
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-8 text-center text-slate-600">
+  No requests yet. <a href="/requests/new" class="text-indigo-700 font-medium hover:underline">Raise the first one</a>.
+</div>
+{% endif %}
 {% endblock %}
