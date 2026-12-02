@@ -26,9 +26,14 @@
       <span class="text-xs font-medium text-slate-600">SKU / part number</span>
       <input name="sku" value="{{ line.sku or '' }}" class="{{ input }}">
     </label>
-    <label class="block md:col-span-4">
+    <label class="block md:col-span-2">
       <span class="text-xs font-medium text-slate-600">Description</span>
       <input name="description" value="{{ line.description or '' }}" class="{{ input }}">
+    </label>
+    <label class="block md:col-span-2">
+      <span class="text-xs font-medium text-slate-600">Cost centre <span class="font-normal text-slate-500">(if different)</span></span>
+      <input name="line_cost_centre" list="cost-centres" value="{{ line.line_cost_centre or '' }}"
+             placeholder="Same as main" class="{{ input }}">
     </label>
     <label class="block md:col-span-2">
       <span class="text-xs font-medium text-slate-600">Price per unit, ex VAT (£) *</span>
@@ -78,8 +83,9 @@
         <input name="title" value="{{ form.title or '' }}" placeholder="e.g. Server room refresh" class="{{ input }}">
       </label>
       <label class="block">
-        <span class="text-sm font-medium">Cost centre *</span>
-        <input name="cost_centre" value="{{ form.cost_centre or '' }}" placeholder="e.g. INF-001" class="{{ input }}">
+        <span class="text-sm font-medium">Main cost centre *</span>
+        <input name="cost_centre" list="cost-centres" value="{{ form.cost_centre or '' }}" placeholder="e.g. INF-001" class="{{ input }}">
+        <span class="block text-xs text-slate-500 mt-1">Items are charged here unless you give an item its own cost centre.</span>
       </label>
       <label class="block md:col-span-3">
         <span class="text-sm font-medium">Justification *</span>
@@ -147,6 +153,11 @@
     </div>
   </section>
 </form>
+
+<!-- R6: cost centres used before, suggested as you type -->
+<datalist id="cost-centres">
+  {% for cc in known_cost_centres %}<option value="{{ cc }}">{% endfor %}
+</datalist>
 
 <!-- A blank line, copied when you click "Add another item" -->
 <template id="line-template">{{ line_card({"line_type": "Hardware", "quantity": "1"}, line_types) }}</template>

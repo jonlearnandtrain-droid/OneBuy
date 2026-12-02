@@ -26,7 +26,7 @@ Priorities marked *(suggested)* are Claude's suggestions for Jon to confirm.
 | R3 | Send back for changes | ✅ Done | M ⚠️ |
 | R4 | Live approval route preview | ✅ Done | S–M |
 | R5 | Move the cost centre field | ✅ Done | S |
-| R6 | Charge to several cost centres | Should *(suggested)* | M–L ⚠️ |
+| R6 | Charge to several cost centres | ✅ Done | M ⚠️ |
 | R7 | Attach the supplier quote | ✅ Done | M |
 | R8 | Attach a receipt / proof of delivery | ✅ Done | S (after R7) |
 | R9 | PO number field for procurement | ✅ Done | S |
@@ -187,22 +187,26 @@ As a requester, I want one request to be charged to several cost centres
 (e.g. several customers), so that I can buy in bulk and get better supplier
 discounts.
 
-**Acceptance criteria (draft)**
-- [ ] Each line can have its own cost centre, **or** the request total can
-      be split across cost centres by percentage or amount.
-- [ ] The request page and CSV show how much is charged to each cost centre.
-- [ ] The split must add up to 100% of the total.
+**Acceptance criteria**
+- [x] Each line can have its own cost centre (built per line; it defaults
+      to the main cost centre if left blank).
+- [x] The request page and CSV show how much is charged to each cost centre.
+- [x] The split must add up to 100% of the total. (Always true per line:
+      every line belongs to exactly one cost centre. VAT is shared in
+      proportion, and any leftover penny goes to the biggest share.)
 
 **Questions**
 1. Per line, or split the whole request by percentage? *Suggested: per line
-   (simplest, and matches R1).*
+   (simplest, and matches R1).* **Built per line, to be confirmed.**
 2. Does each cost centre's budget holder need to approve their share? This
    would change the approval rules a lot. *Suggested: not for now. One
-   route based on the total.*
+   route based on the total.* **Built as one route on the total, to be confirmed.**
 3. Should cost centres be a pick list (with names, e.g. "INF-001 –
-   Customer A")? *Suggested: yes.*
+   Customer A")? *Suggested: yes.* **For now: cost centres used before are
+   suggested as you type. A proper pick list with names needs a list of
+   real cost centres, to be confirmed.**
 
-**Priority:** Should *(suggested)* · **Size:** M (per line), L+ (if each budget holder approves)
+**Priority:** Should · **Size:** M (per line), L+ (if each budget holder approves)
 
 ---
 
@@ -500,3 +504,4 @@ session gets summarised.
 | 2 Dec, afternoon | **Built R12 (look and feel).** Restyled from u.cisco.com's general style (inspiration only, no brand assets): navy top band, Inter font, light large headings, blue pill buttons, rounder cards, dark hero on the home page. Theme set in one place in `base.html`. |
 | 2 Dec, afternoon | **Added a second theme, "Minimal" (apple.com-inspired), and a theme switch on Setup** so the team can compare both looks. |
 | 2 Dec, afternoon | **Reviewed the app against Apple's 8 design principles** (Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight). Built 3 quick wins: success messages after every action saying what happened and who's next (Familiarity: clear feedback); friendly dates like "Today, 3:08pm" (Craft); "Are you sure?" before rejecting (Agency: avoid mistakes). Ideas for later: withdraw a request, dark mode, hide optional fields, accessibility check. 85 tests passing. |
+| 2 Dec, afternoon | **Built R6 (several cost centres).** Each item can have its own cost centre; blank means the main one. The request page shows a "Charged to N cost centres" table (ex VAT, VAT shared in proportion, inc VAT, % share, always adding up to the total). CSV has "Main cost centre" and "Line cost centre" columns. Metrics count each cost centre's share. One approval route on the whole total. Sample OB-0001 is split across INF-001, CUS-101 and CUS-102. 93 tests passing. |

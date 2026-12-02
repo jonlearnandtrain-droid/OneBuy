@@ -154,7 +154,8 @@ def home(request: Request):
     })
 
 
-LINE_FIELDS = ["line_type", "item_name", "sku", "description", "unit_price", "quantity"]
+LINE_FIELDS = ["line_type", "item_name", "sku", "description", "unit_price", "quantity",
+               "line_cost_centre"]
 BLANK_LINE = {"line_type": "Hardware", "quantity": "1"}
 
 
@@ -165,6 +166,7 @@ def new_form(request: Request, header=None, lines=None, error=None, status_code=
         "form": header or {},
         "lines": lines or [dict(BLANK_LINE)],
         "line_types": config.LINE_TYPES,
+        "known_cost_centres": workflow.known_cost_centres(),  # R6: suggestions
         "error": error,
         "edit_req": edit_req,
     }, status_code=status_code)
@@ -204,7 +206,8 @@ def edit_request_form(request: Request, request_id: int):
     lines = [{"line_type": l["line_type"], "item_name": l["item_name"], "sku": l["sku"],
               "description": l["description"],
               "unit_price": _pounds_text(l["unit_price_pence"]),
-              "quantity": str(l["quantity"])}
+              "quantity": str(l["quantity"]),
+              "line_cost_centre": "" if l["cost_centre"] == req["cost_centre"] else l["cost_centre"]}
              for l in workflow.get_lines(request_id)]
     return new_form(request, header, lines, edit_req=_edit_context(req, approvals))
 
@@ -305,6 +308,7 @@ def request_detail(request: Request, request_id: int, error: str = "", done: str
         "flags": flags,
         "rule_labels": fraud.RULE_LABELS,
         "lines": workflow.get_lines(request_id),
+        "split": workflow.cost_centre_split(workflow.get_lines(request_id), req["vat_pence"]),
         "attachments": attachments.list_for(request_id),
         "kind_labels": attachments.KIND_LABELS,
         "action": action,

@@ -92,7 +92,16 @@ def summary():
             groups[key(r)] = (count + 1, pence + r["total_pence"])
         return [(k, c, p) for k, (c, p) in groups.items()]
 
-    cost_centres = _bars(group(committed, lambda r: r["cost_centre"]))
+    # R6: a request split across cost centres counts towards each one's share
+    by_cc = OrderedDict()
+    with db.get_conn() as conn:
+        for r in committed:
+            for part in workflow.cost_centre_split(conn.execute(
+                    "SELECT * FROM request_lines WHERE request_id = ?", (r["id"],)).fetchall(),
+                    r["vat_pence"]):
+                count, pence = by_cc.get(part["cost_centre"], (0, 0))
+                by_cc[part["cost_centre"]] = (count + 1, pence + part["total"])
+    cost_centres = _bars([(k, c, p) for k, (c, p) in by_cc.items()])
     months = dict((k, (c, p)) for k, c, p in group(committed, lambda r: r["created_at"][:7]))
     months = [(k,) + months.get(k, (0, 0)) for k in _month_range(list(months))]
     biggest_month = max([m[2] for m in months] or [0])
