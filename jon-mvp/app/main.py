@@ -294,6 +294,8 @@ def done_message(done, req, current_step, action):
         return "Approved. That was the last approval, so {} can now buy it.".format(req["requester_name"])
     if done == "rejected":
         return "Rejected. {} has been told why.".format(req["requester_name"])
+    if done == "commented":
+        return "Comment posted. Everyone involved has been notified."
     if done == "withdrawn":
         return "Withdrawn. Anyone who had approved it, or was about to, has been told."
     if done == "returned":
@@ -327,7 +329,9 @@ def request_detail(request: Request, request_id: int, error: str = "", done: str
         "can_withdraw": workflow.can_withdraw(req, me),
         "req": req,
         "approvals": approvals,
-        "events": events,
+        "events": [e for e in events if e["action"] != workflow.COMMENT],
+        "comments": [e for e in events if e["action"] == workflow.COMMENT],
+        "max_comment": workflow.MAX_COMMENT,
         "step_labels": workflow.STEP_LABELS,
         "current_step": workflow.current_approval(approvals),
         "error": error,
@@ -344,6 +348,16 @@ def decide(request: Request, request_id: int,
     except workflow.WorkflowError as e:
         return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
     return RedirectResponse(url + "?done=" + decision, status_code=303)
+
+
+@app.post("/requests/{request_id}/comment")
+def comment(request: Request, request_id: int, body: str = Form("")):
+    url = "/requests/{}".format(request_id)
+    try:
+        workflow.add_comment(request_id, current_user(request)["id"], body)
+    except workflow.WorkflowError as e:
+        return RedirectResponse(url + "?error=" + quote(str(e)) + "#comments", status_code=303)
+    return RedirectResponse(url + "?done=commented#comments", status_code=303)
 
 
 @app.post("/requests/{request_id}/withdraw")

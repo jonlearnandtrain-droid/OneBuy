@@ -708,6 +708,44 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(len(rows), 2)  # header + one line
         self.assertIn(workflow.get_request(rid)[0]["reference"], rows[1])
 
+    # ----- questions and comments -----
+
+    def test_approver_question_tells_requester_and_keeps_status(self):
+        rid = self.raise_request(150_000, 2)  # Sam -> Chris -> Leo
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        told = workflow.add_comment(rid, self.users["Chris Chief"], "Which model is this?")
+        self.assertEqual(told, 2)  # the requester and Sam (who approved); not Chris himself
+        self.assertEqual(self.status(rid), workflow.AWAITING_BUSINESS_UNIT)
+        self.assertIn("Chris Chief commented: Which model is this?", self.inbox("Alex Engineer")[-1])
+        self.assertIn("commented", self.inbox("Sam Senior")[-1])
+        self.assertFalse([m for m in self.inbox("Leo Finance") if "commented" in m])  # not their turn yet
+        events = workflow.get_request(rid)[2]
+        self.assertEqual((events[-1]["action"], events[-1]["note"]), (workflow.COMMENT, "Which model is this?"))
+
+    def test_requester_reply_tells_current_approver_and_earlier_commenters(self):
+        rid = self.raise_request(100)
+        workflow.add_comment(rid, self.users["Dana Deputy"], "Is this urgent?")
+        workflow.add_comment(rid, self.users["Alex Engineer"], "Yes, by Friday please.")
+        self.assertIn("Alex Engineer commented: Yes, by Friday please.", self.inbox("Sam Senior")[-1])
+        self.assertIn("Alex Engineer commented", self.inbox("Dana Deputy")[-1])
+
+    def test_comment_reaches_procurement_when_waiting_to_order(self):
+        rid = self.raise_request(5000)
+        self.approve_fully(rid)
+        workflow.add_comment(rid, self.users["Alex Engineer"], "Any supplier is fine.")
+        self.assertIn("Any supplier is fine.", self.inbox("Priya Procurement")[-1])
+
+    def test_comment_must_have_text_and_not_be_too_long(self):
+        rid = self.raise_request(100)
+        with self.assertRaisesRegex(workflow.WorkflowError, "write a comment"):
+            workflow.add_comment(rid, self.users["Sam Senior"], "   ")
+        with self.assertRaisesRegex(workflow.WorkflowError, "up to 2,000"):
+            workflow.add_comment(rid, self.users["Sam Senior"], "x" * 2001)
+        long = "y" * 500
+        workflow.add_comment(rid, self.users["Sam Senior"], long)
+        self.assertTrue(self.inbox("Alex Engineer")[-1].endswith("..."))  # shortened in the alert
+        self.assertEqual(workflow.get_request(rid)[2][-1]["note"], long)  # but saved in full
+
     # ----- R13: metrics -----
 
     def approve_fully(self, rid):

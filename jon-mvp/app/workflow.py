@@ -564,6 +564,56 @@ def withdraw(request_id, user_id, reason=""):
     return WITHDRAWN
 
 
+# ---------- questions and comments ----------
+
+COMMENT = "Comment"         # event action used for comments
+MAX_COMMENT = 2000          # characters
+
+
+def add_comment(request_id, user_id, body):
+    """Ask a question or add a note without changing the request's status.
+
+    Saved in the timeline (events). Everyone involved is told: the requester,
+    approvers who have already decided, the approver whose turn it is, the
+    team for the next delivery step, and anyone who has commented before.
+    Returns the number of people notified.
+    """
+    body = (body or "").strip()
+    if not body:
+        raise WorkflowError("Please write a comment first")
+    if len(body) > MAX_COMMENT:
+        raise WorkflowError("Comments can be up to {:,} characters".format(MAX_COMMENT))
+    with get_conn() as conn:
+        req = conn.execute("SELECT * FROM requests WHERE id = ?", (request_id,)).fetchone()
+        user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if req is None or user is None:
+            raise WorkflowError("Request not found")
+        involved = [req["requester_id"]]
+        involved += [r["approver_id"] for r in conn.execute(
+            """SELECT approver_id FROM approvals WHERE request_id = ?
+               AND (decision IN ('approved', 'rejected', 'returned')
+                    OR step_order = (SELECT MIN(step_order) FROM approvals
+                                     WHERE request_id = ? AND decision = 'pending'))
+               ORDER BY step_order""", (request_id, request_id))]
+        action = next_action(req)
+        if action and action["actor"] != REQUESTER:
+            involved += _users_with_role(conn, action["actor"])
+        involved += [r["user_id"] for r in conn.execute(
+            "SELECT user_id FROM events WHERE request_id = ? AND action = ? ORDER BY id",
+            (request_id, COMMENT))]
+        told = [i for i in dict.fromkeys(involved) if i != user_id]
+        conn.execute(
+            """INSERT INTO events (request_id, user_id, action, note)
+               VALUES (?, ?, ?, ?)""", (request_id, user_id, COMMENT, body))
+        if told:
+            short = body if len(body) <= 200 else body[:197] + "..."
+            notifier.notify(
+                conn, request_id, told,
+                "{} {} (£{:,.2f})".format(req["reference"], req["title"], req["total_pence"] / 100),
+                "{} commented: {}".format(user["name"], short))
+    return len(told)
+
+
 # ---------- after approval: ordering, receiving, delivery ----------
 
 REQUESTER = "requester"  # special actor: the person who raised the request

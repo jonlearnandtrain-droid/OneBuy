@@ -71,7 +71,8 @@
               onclick="return confirm('Reject this request?\n\nThis closes it for good and tells the requester. To let them fix something instead, choose Send back for changes.');"
               class="px-4 py-2 rounded-lg bg-white border border-rose-300 text-rose-700 hover:bg-rose-50">✗ Reject</button>
     </div>
-    <p class="mt-2 text-xs text-indigo-700">Send back lets the requester fix something and resubmit. Reject closes the request.</p>
+    <p class="mt-2 text-xs text-indigo-700">Send back lets the requester fix something and resubmit. Reject closes the request.
+      Just have a question? <a href="#comments" class="underline">Ask it in comments</a>: the request stays with you while you wait for an answer.</p>
   </form>
   {% else %}
   <div class="mb-6 rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-600">
@@ -281,7 +282,33 @@
     </ol>
   </section>
 
-  <section class="md:col-start-3 md:row-start-1 md:row-span-4 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+  <section id="comments" class="md:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6" aria-labelledby="comments-heading">
+    <h2 id="comments-heading" class="font-semibold mb-1">Questions and comments{% if comments %} ({{ comments | length }}){% endif %}</h2>
+    <p class="text-sm text-slate-500 mb-4">Ask a question or add a note. It doesn't change where the request is, and everyone involved is notified.</p>
+    {% if comments %}
+    <ol class="space-y-3 mb-4">
+      {% for c in comments %}
+      <li class="rounded-lg {% if c.user_id == req.requester_id %}bg-slate-50{% else %}bg-indigo-50{% endif %} px-4 py-3 text-sm">
+        <div class="flex flex-wrap justify-between gap-2">
+          <span class="font-medium">{{ c.user_name }}{% if c.user_id == req.requester_id %} <span class="font-normal text-slate-500">(requester)</span>{% endif %}</span>
+          <span class="text-slate-500" title="{{ c.at }} UTC">{{ c.at | when }}</span>
+        </div>
+        <p class="mt-1 whitespace-pre-line">{{ c.note }}</p>
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    <form method="post" action="/requests/{{ req.id }}/comment">
+      <label for="comment-body" class="block text-sm font-medium">Your comment</label>
+      <textarea id="comment-body" name="body" rows="2" maxlength="{{ max_comment }}" aria-required="true"
+                placeholder="{% if req.requester_id == me.id %}e.g. The 48-port model is needed for the second floor.{% else %}e.g. Is this the 24-port or 48-port model?{% endif %}"
+                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></textarea>
+      {% if flags %}<p class="mt-1 text-xs text-amber-800">{{ req.requester_name }} can read comments, so please don't mention the fraud flag here.</p>{% endif %}
+      <button class="mt-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm hover:bg-indigo-700">Post comment</button>
+    </form>
+  </section>
+
+  <section class="md:col-start-3 md:row-start-1 md:row-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
     <h2 class="font-semibold mb-4">Timeline</h2>
     <ol class="space-y-3 text-sm">
       {% for e in events %}
