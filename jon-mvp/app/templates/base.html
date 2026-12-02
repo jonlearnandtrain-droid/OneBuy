@@ -31,7 +31,13 @@
           {% if unread %}<span class="absolute -top-2 -right-4 min-w-[1.25rem] h-5 px-1 rounded-full bg-rose-500 text-white text-xs flex items-center justify-center">{{ unread }}</span>{% endif %}
         </a>
         <a href="/metrics" class="text-slate-600 hover:text-indigo-700 pl-2">Metrics</a>
-        <a href="/setup" class="text-slate-600 hover:text-indigo-700">Setup</a>
+        {% if flag_count is not none %}
+        <a href="/flags" class="relative text-slate-600 hover:text-indigo-700">
+          Flags
+          {% if flag_count %}<span class="absolute -top-2 -right-4 min-w-[1.25rem] h-5 px-1 rounded-full bg-amber-500 text-white text-xs flex items-center justify-center">{{ flag_count }}</span>{% endif %}
+        </a>
+        {% endif %}
+        <a href="/setup" class="text-slate-600 hover:text-indigo-700 {% if flag_count is not none %}pl-2{% endif %}">Setup</a>
         <a href="/requests/new" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">New request</a>
       </nav>
     </div>

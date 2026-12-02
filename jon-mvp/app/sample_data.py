@@ -120,12 +120,23 @@ SAMPLES = [
      [_line("Hardware", "Wireless access point", 450, 6, "WAP-6E")],
      [("return", "Sam Senior",
        "Please add the mounting kits and installation, and attach the supplier quote.")]),  # back with Alex
+
+    # R14: two laptops a day apart, each just under £1,000 inc VAT, so neither
+    # goes through procurement - together they're over it. Gets flagged.
+    ("Alex Engineer", "Laptop for new starter", "INF-002",
+     "New starter in the field team",
+     [_line("Hardware", "Laptop", 780, 1, "LT-14-PRO")],
+     []),  # waiting for Sam
+    ("Alex Engineer", "Laptop for contractor", "INF-002",
+     "Contractor starting next week",
+     [_line("Hardware", "Laptop", 795, 1, "LT-14-PRO")],
+     []),  # waiting for Sam, flagged (split purchase, just under the limit)
 ]
 
 
 # R13: so the metrics page has realistic timings and months, each sample is
 # dated in the past: raised this many days ago, in the same order as SAMPLES...
-DAYS_AGO = [3, 12, 70, 40, 6, 9, 18, 25, 5]
+DAYS_AGO = [3, 12, 70, 40, 6, 9, 18, 25, 5, 4, 3]
 # ...and each step takes this long (in days) after the one before.
 STEP_DAYS = {"approve": 1.5, "reject": 2, "return": 1, "order": 1, "receive": 6,
              "deliver": 1, "bought": 2}
@@ -133,7 +144,8 @@ STEP_DAYS = {"approve": 1.5, "reject": 2, "return": 1, "order": 1, "receive": 6,
 _STAMPS = [("requests", "created_at", "id"), ("events", "at", "request_id"),
            ("approvals", "decided_at", "request_id"),
            ("attachments", "uploaded_at", "request_id"),
-           ("notifications", "created_at", "request_id")]
+           ("notifications", "created_at", "request_id"),
+           ("flags", "created_at", "request_id")]
 
 
 def _backdate(request_id, when):

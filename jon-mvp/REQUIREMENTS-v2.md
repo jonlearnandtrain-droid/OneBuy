@@ -34,7 +34,7 @@ Priorities marked *(suggested)* are Claude's suggestions for Jon to confirm.
 | R11 | Auto-fill lines from a quote (AI) | ⏸️ On hold: needs paid API access | XL |
 | R12 | Look and feel inspired by u.cisco.com | Could *(suggested)* | M |
 | R13 | Metrics page: what's being bought | ✅ Done | M |
-| R14 | Spot possible fraud, alert Deputy Director | Could *(suggested)* | L |
+| R14 | Spot possible fraud, alert Deputy Director | ✅ Done | L |
 
 ---
 
@@ -392,20 +392,26 @@ As the business, I want unusual purchasing patterns flagged to a Deputy
 Director, so that possible fraud or misuse is caught early.
 
 **Acceptance criteria (draft)**
-- [ ] Rules check each request when it's submitted. *Suggested starter rules:*
+- [x] Rules check each request when it's submitted. *Suggested starter rules:*
   - **Split purchases:** several requests by the same person for similar
     items, just under a limit, within a short time.
   - **Just under a limit:** totals within e.g. 5% under an approval limit.
   - **Repeat self-purchases:** many self-purchases under £1,000 by one person
     in a month.
   - **Self-approval attempts:** blocked by R2, but logged.
-- [ ] Flagged requests show a warning to approvers and notify the Deputy
+- [x] Flagged requests show a warning to approvers and notify the Deputy
       Director with the reason.
-- [ ] A list of flagged requests is visible to Deputy Directors.
+- [x] A list of flagged requests is visible to Deputy Directors.
 
 **Questions**
 - Which rules matter most to your organisation? Are there any I've missed?
-- Should a flag **pause** the request, or just warn?
+  *Built all four starter rules; the numbers are in `config.py` (5% under a
+  limit, same item within 14 days, 4 self-purchases in 30 days).*
+- Should a flag **pause** the request, or just warn? *Built as warn only.
+  To be confirmed.*
+- *Decided while building:* the requester never sees the flag (so they
+  aren't tipped off), and both Deputy Directors (business and finance) are
+  alerted. "Split purchase" means the same item name (ignoring capitals).
 
 **Notes:** rule-based checks are realistic for an MVP. "AI fraud detection"
 is a much bigger job.
@@ -470,3 +476,4 @@ session gets summarised.
 | 2 Dec, afternoon | **R11 paused (Jon).** Buildable, but needs paid Claude API access (Pro subscription doesn't cover the API; about 1–3p per quote) and data approval for real quotes. Moved the regroup to 15:30. |
 | 2 Dec, afternoon | **Built R8 (receipts and delivery notes).** A receipt is required to mark a self-purchase as bought; a delivery note is optional when confirming delivery. Same file checks as R7; up to 5 files of each kind. The request page now lists all files with a label (quote, receipt, delivery note), who added them and when. Delivered sample OB-0003 has a delivery note. 61 tests passing. |
 | 2 Dec, afternoon | **Built R13 (metrics page).** New Metrics link: approved spend, value waiting for approval, average time to approve and to deliver; charts by status, month, cost centre, line type, top items and suppliers. Request totals inc VAT; line figures ex VAT (VAT is only worked out per request). Sample data is now spread over the past few months so the charts and timings look realistic. 69 tests passing. |
+| 2 Dec, afternoon | **Built R14 (fraud checks).** Four rules: just under a limit, split purchase, repeat self-purchases, self-approval attempts. Flags warn approvers on the request page, notify both Deputy Directors and appear on a Flags page only they can see. Warn only, never shown to the requester. Two new sample laptops (OB-0010, OB-0011) show a flagged split purchase. 82 tests passing. |

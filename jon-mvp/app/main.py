@@ -6,7 +6,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import attachments, config, db, metrics, notifier, sample_data, workflow
+from app import attachments, config, db, fraud, metrics, notifier, sample_data, workflow
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -75,7 +75,10 @@ def render(request: Request, template, context=None, status_code=200):
         unread = conn.execute(
             "SELECT COUNT(*) FROM notifications WHERE to_user_id = ? AND read = 0",
             (me["id"],)).fetchone()[0]
-    ctx = {"request": request, "users": db.list_users(), "me": me, "unread": unread}
+        flag_count = (conn.execute("SELECT COUNT(DISTINCT request_id) FROM flags").fetchone()[0]
+                      if fraud.can_see_flags(me) else None)  # R14: only for the alert roles
+    ctx = {"request": request, "users": db.list_users(), "me": me, "unread": unread,
+           "flag_count": flag_count}
     ctx.update(context or {})
     return templates.TemplateResponse(template, ctx, status_code=status_code)
 
@@ -225,7 +228,12 @@ def request_detail(request: Request, request_id: int, error: str = ""):
     if req is None:
         raise HTTPException(status_code=404, detail="Request not found")
     action = workflow.next_action(req)
+    me = current_user(request)
+    with db.get_conn() as conn:  # R14: never shown to the requester
+        flags = fraud.flags_for(conn, request_id) if fraud.can_see_flags(me, req) else []
     return render(request, "request.html", {
+        "flags": flags,
+        "rule_labels": fraud.RULE_LABELS,
         "lines": workflow.get_lines(request_id),
         "attachments": attachments.list_for(request_id),
         "kind_labels": attachments.KIND_LABELS,
@@ -296,6 +304,17 @@ def metrics_page(request: Request):
     """R13: what's being bought (everyone can see it in this demo)."""
     return render(request, "metrics.html", {"m": metrics.summary(),
                                             "days_text": metrics.days_text})
+
+
+@app.get("/flags")
+def flags_page(request: Request):
+    """R14: every flagged request, for the Deputy Directors."""
+    if not fraud.can_see_flags(current_user(request)):
+        raise HTTPException(status_code=403, detail="Only Deputy Directors can see this page")
+    with db.get_conn() as conn:
+        flagged = fraud.flagged_requests(conn)
+    return render(request, "flags.html", {"flagged": flagged, "rule_labels": fraud.RULE_LABELS,
+                                          "alert_roles": config.FRAUD_ALERT_ROLES})
 
 
 @app.get("/notifications")

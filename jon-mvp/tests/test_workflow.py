@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app import attachments, config, db, metrics, notifier, workflow
+from app import attachments, config, db, fraud, metrics, notifier, workflow
 from app.workflow import BUSINESS_UNIT, FINANCE, LINE_MANAGER, plan_route
 
 
@@ -567,17 +567,17 @@ class DecisionTests(unittest.TestCase):
 
     def test_sample_data_loads_at_expected_stages(self):
         from app import sample_data
-        self.assertEqual(sample_data.load_sample_data(), 9)
+        self.assertEqual(sample_data.load_sample_data(), 11)
         statuses = [r["status"] for r in reversed(workflow.list_requests())]
         self.assertEqual(statuses, [
             workflow.AWAITING_LINE_MANAGER, workflow.APPROVED_SELF_PURCHASE,
             workflow.DELIVERED, workflow.REJECTED, workflow.AWAITING_BUSINESS_UNIT,
             workflow.AWAITING_FINANCE, workflow.AWAITING_ORDER, workflow.ORDERED,
-            workflow.RETURNED,
+            workflow.RETURNED, workflow.AWAITING_LINE_MANAGER, workflow.AWAITING_LINE_MANAGER,
         ])
         # Loading twice gives the same set again (it replaces, not adds)
         sample_data.load_sample_data()
-        self.assertEqual(len(workflow.list_requests()), 9)
+        self.assertEqual(len(workflow.list_requests()), 11)
 
     def test_sample_data_is_spread_over_past_months(self):
         from app import sample_data
@@ -645,6 +645,104 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(metrics.days_text(0.01), "under 1 hour")
         self.assertEqual(metrics.days_text(0.5), "12 hours")
         self.assertEqual(metrics.days_text(3.25), "3.2 days")
+
+    # ----- R14: fraud checks -----
+
+    def flags(self, rid):
+        with db.get_conn() as conn:
+            return [f["rule"] for f in fraud.flags_for(conn, rid)]
+
+    def laptop(self, price, requester="Alex Engineer"):
+        return self.raise_request(0, requester=requester, lines=[
+            {"line_type": "Hardware", "item_name": "Laptop", "unit_price": str(price),
+             "quantity": "1"}])
+
+    def test_normal_request_is_not_flagged(self):
+        self.assertEqual(self.flags(self.raise_request(5_000)), [])
+
+    def test_just_under_self_purchase_limit_is_flagged(self):
+        rid = self.raise_request(795)            # £954 inc VAT
+        self.assertEqual(self.flags(rid), [fraud.JUST_UNDER])
+        self.assertEqual(self.flags(self.raise_request(780, requester="Sam Senior")), [])  # £936
+
+    def test_just_under_approval_limit_is_flagged(self):
+        rid = self.raise_request(16_500)         # £19,800 inc VAT, limit £20,000
+        self.assertEqual(self.flags(rid), [fraud.JUST_UNDER])
+        self.assertEqual(self.flags(self.raise_request(17_000)), [])  # £20,400: over, not under
+
+    def test_split_purchase_is_flagged(self):
+        first = self.laptop(700)                 # £840
+        second = self.laptop(700)                # £840, together £1,680
+        self.assertEqual(self.flags(first), [])
+        self.assertEqual(self.flags(second), [fraud.SPLIT])
+        with db.get_conn() as conn:
+            reason = fraud.flags_for(conn, second)[0]["reason"]
+        self.assertIn("OB-0001, OB-0002", reason)
+        self.assertIn("£1,000 self-purchase limit", reason)
+
+    def test_split_needs_same_person_same_item_and_recent(self):
+        self.laptop(700)
+        self.assertEqual(self.flags(self.laptop(700, requester="Sam Senior")), [])
+        self.assertEqual(self.flags(self.raise_request(700)), [])   # item "Thing"
+        with db.get_conn() as conn:
+            conn.execute("UPDATE requests SET created_at = datetime(created_at, '-30 days')")
+        self.assertEqual(self.flags(self.laptop(700, requester="Sam Senior")), [])
+
+    def test_rejected_requests_do_not_count_towards_split(self):
+        first = self.laptop(700)
+        workflow.decide(first, self.users["Sam Senior"], "rejected", "No")
+        self.assertEqual(self.flags(self.laptop(700)), [])
+
+    def test_repeat_self_purchases_are_flagged(self):
+        rids = [self.raise_request(100 + i) for i in range(config.FRAUD_SELF_PURCHASE_COUNT)]
+        self.assertEqual([fraud.REPEAT_SELF in self.flags(r) for r in rids],
+                         [False] * (config.FRAUD_SELF_PURCHASE_COUNT - 1) + [True])
+
+    def test_self_approval_attempt_is_logged(self):
+        rid = self.raise_request(5_000)
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.decide(rid, self.users["Alex Engineer"], "approved")
+        self.assertEqual(self.flags(rid), [fraud.SELF_APPROVAL])
+
+    def test_flag_alerts_deputy_directors_only(self):
+        self.raise_request(795)
+        self.assertIn("Flagged for review", self.inbox("Dana Deputy")[-1])
+        self.assertIn("Flagged for review", self.inbox("Dee Finance")[-1])
+        self.assertFalse(any("Flagged" in m for m in self.inbox("Alex Engineer")))
+        self.assertFalse(any("Flagged" in m for m in self.inbox("Sam Senior")))
+
+    def test_flag_does_not_stop_the_request(self):
+        rid = self.raise_request(795)
+        self.approve_fully(rid)
+        self.assertEqual(self.status(rid), workflow.APPROVED_SELF_PURCHASE)
+
+    def test_resubmit_is_checked_again_without_duplicates(self):
+        rid = self.raise_request(795)
+        workflow.decide(rid, self.users["Sam Senior"], "returned", "Add a quote")
+        workflow.resubmit(rid, self.users["Alex Engineer"],
+                          {"title": "T", "cost_centre": "X", "justification": "Y"},
+                          [{"line_type": "Other", "item_name": "Thing", "unit_price": "795",
+                            "quantity": "1"}])
+        self.assertEqual(self.flags(rid), [fraud.JUST_UNDER])
+
+    def test_who_can_see_flags(self):
+        with db.get_conn() as conn:
+            users = {r["name"]: r for r in conn.execute("SELECT * FROM users")}
+        req = {"requester_id": users["Alex Engineer"]["id"]}
+        self.assertFalse(fraud.can_see_flags(users["Alex Engineer"], req))
+        self.assertTrue(fraud.can_see_flags(users["Sam Senior"], req))
+        self.assertTrue(fraud.can_see_flags(users["Dana Deputy"]))
+        self.assertTrue(fraud.can_see_flags(users["Dee Finance"]))
+        self.assertFalse(fraud.can_see_flags(users["Sam Senior"]))
+
+    def test_sample_data_has_flagged_laptops(self):
+        from app import sample_data
+        sample_data.load_sample_data()
+        with db.get_conn() as conn:
+            flagged = fraud.flagged_requests(conn)
+        self.assertEqual([f["req"]["reference"] for f in flagged], ["OB-0011"])
+        self.assertEqual(sorted(x["rule"] for x in flagged[0]["flags"]),
+                         [fraud.JUST_UNDER, fraud.SPLIT])
 
     # ----- R9: PO details -----
 

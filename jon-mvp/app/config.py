@@ -36,6 +36,14 @@ FINANCE_LIMITS = [
 MAX_ATTACHMENT_MB = 10   # per file
 MAX_ATTACHMENTS = 5      # per request, of each kind (quotes, receipts...)
 
+# R14: fraud checks. A flag warns approvers and alerts these roles;
+# it never stops a request.
+FRAUD_ALERT_ROLES = ["Deputy Director", "Deputy Director (Finance)"]
+FRAUD_JUST_UNDER_PERCENT = 5     # total within 5% below a limit
+FRAUD_SPLIT_DAYS = 14            # same item asked for again within 14 days
+FRAUD_SELF_PURCHASE_COUNT = 4    # this many self-purchases...
+FRAUD_SELF_PURCHASE_DAYS = 30    # ...within this many days
+
 # Types of line on a purchase request.
 LINE_TYPES = ["Hardware", "Software", "Services", "Consumables", "Other"]
 

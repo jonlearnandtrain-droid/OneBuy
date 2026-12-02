@@ -13,6 +13,20 @@
 <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
 {% endif %}
 
+{% if flags %}
+<!-- R14: possible fraud. Shown to everyone except the requester. -->
+<div class="mb-6 rounded-xl border-2 border-amber-300 bg-amber-50 p-5" role="alert">
+  <h2 class="font-semibold text-amber-900">⚠&#xFE0E; Flagged for review</h2>
+  <ul class="mt-2 space-y-1 text-sm text-amber-900">
+    {% for f in flags %}
+    <li><strong>{{ rule_labels[f.rule] }}:</strong> {{ f.reason }}</li>
+    {% endfor %}
+  </ul>
+  <p class="mt-2 text-xs text-amber-800">A warning only: it doesn't stop the request. The Deputy Directors have been told.
+    Please check it carefully before approving. The requester can't see this.</p>
+</div>
+{% endif %}
+
 {% if current_step and req.status != "Rejected" %}
   {% if current_step.approver_id == me.id %}
   <form method="post" action="/requests/{{ req.id }}/decide"

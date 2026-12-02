@@ -62,11 +62,12 @@ All limits are in [`app/config.py`](app/config.py).
 | `app/workflow.py` | The rules: approval route, approve/reject, ordering, CSV |
 | `app/config.py` | Approval limits and the £1,000 threshold |
 | `app/attachments.py` | Attached files (quotes, receipts, delivery notes): file checks and storage (files go in `uploads/`) |
+| `app/fraud.py` | Fraud checks and flags (R14) |
 | `app/metrics.py` | The numbers on the Metrics page |
 | `app/notifier.py` | Notifications (swap `send_email()` for real email later) |
 | `app/db.py` | Database tables and demo users |
 | `app/templates/` | The HTML pages |
-| `tests/test_workflow.py` | 69 tests for the rules |
+| `tests/test_workflow.py` | 82 tests for the rules |
 
 ## Known limits (MVP)
 

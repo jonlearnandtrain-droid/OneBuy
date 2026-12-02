@@ -68,6 +68,14 @@ CREATE TABLE IF NOT EXISTS attachments (
     uploaded_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS flags (
+    id         INTEGER PRIMARY KEY,
+    request_id INTEGER NOT NULL REFERENCES requests(id),
+    rule       TEXT NOT NULL,             -- R14: which fraud rule matched
+    reason     TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS events (
     id          INTEGER PRIMARY KEY,
     request_id  INTEGER NOT NULL REFERENCES requests(id),
@@ -106,7 +114,7 @@ DEMO_USERS = [
     ("Gus Goods-in", "Goods-in", "Sam Senior"),
 ]
 
-ALL_TABLES = ["attachments", "notifications", "events", "approvals", "request_lines",
+ALL_TABLES = ["flags", "attachments", "notifications", "events", "approvals", "request_lines",
               "requests", "users"]
 
 

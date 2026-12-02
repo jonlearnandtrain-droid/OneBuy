@@ -9,7 +9,7 @@ Then: procurement (£1,000 and above) or self-purchase (under £1,000).
 """
 from decimal import Decimal, InvalidOperation
 
-from app import attachments, config, notifier
+from app import attachments, config, fraud, notifier
 from app.db import get_conn
 
 # Statuses
@@ -323,6 +323,7 @@ def create_request(requester_id, header, lines, files=None):
         )
         attachments.save(conn, request_id, requester_id, "quote", quotes)
         _announce(conn, request_id, AWAITING_LINE_MANAGER)
+        fraud.check_and_record(conn, request_id)  # R14
     return request_id
 
 
@@ -375,6 +376,7 @@ def resubmit(request_id, user_id, header, lines, files=None, remove_ids=()):
         attachments.remove(conn, request_id, user_id, remove_ids)
         attachments.save(conn, request_id, user_id, "quote", quotes)
         _announce(conn, request_id, AWAITING_LINE_MANAGER)
+        fraud.check_and_record(conn, request_id)  # R14
 
 
 def _users_with_role(conn, role):
@@ -440,6 +442,16 @@ def decide(request_id, user_id, decision, comment=""):
         raise WorkflowError("Please give a reason for rejecting")
     if decision == "returned" and not comment:
         raise WorkflowError("Please say what needs changing")
+
+    with get_conn() as conn:
+        req = conn.execute(
+            "SELECT * FROM requests WHERE id = ?", (request_id,)
+        ).fetchone()
+    if req is not None and req["requester_id"] == user_id and decision == "approved":
+        with get_conn() as conn:  # R14: log the attempt (saved even though we stop here)
+            name = conn.execute("SELECT name FROM users WHERE id = ?",
+                                (user_id,)).fetchone()["name"]
+            fraud.record_self_approval(conn, request_id, name)
 
     with get_conn() as conn:
         req = conn.execute(
