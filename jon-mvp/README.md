@@ -114,6 +114,7 @@ All limits are in [`app/config.py`](app/config.py).
 | `tests/test_ncsc.py` | 9 tests for the NCSC review quick wins |
 | `tests/test_idle.py` | 7 tests for signing out after 30 minutes without activity |
 | `ACCESSIBILITY.md` | What was checked for accessibility, what was fixed and what's left |
+| `docs/architecture/` | Architecture: [HLD](docs/architecture/HLD.md) (the big picture), [LLD](docs/architecture/LLD.md) (how each part works) and [ADRs](docs/architecture/README.md#decisions-adrs) (why key decisions were made) |
 | `NCSC-REVIEW.md` | The app checked against the NCSC Secure design principles, with a prioritised fix list |
 | `SECURITY.md` | Security review results, the fix, and what must happen before real use |
 
