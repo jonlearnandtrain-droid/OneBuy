@@ -107,6 +107,26 @@ wins are built: API pages closed, a security event log, sign-in paused after
 repeated wrong passwords, separation of duties for procurement and goods-in,
 security headers, and no public CDNs.
 
+## Second /security-review (2 Dec 2026, evening)
+
+Run again after real sign-in, need-to-know access, the NCSC quick wins and
+the inactivity sign-out, the same way as the first (one reviewer, then each
+finding checked separately, only 8/10 confidence or above kept).
+
+**Result: no high-confidence vulnerabilities.** It confirmed that every page,
+file, CSV, comment, button and live update checks need-to-know access on the
+server; fraud flags still never reach the requester; and SQL, file handling,
+page escaping, sign-in, sessions and CSRF protection hold up.
+
+Three low-impact points came up below the reporting bar. All three are fixed
+anyway (3 tests in `tests/test_access.py`):
+
+| # | Point | Fix |
+|---|---|---|
+| 1 | Someone who commented on a request kept getting new comments by notification after a resubmit took them off the approval route, so they could no longer open it. | Comment notifications only go to people who can still see the request. |
+| 2 | The split-purchase warning listed the requester's other request references to approvers who can't open those requests. | Approvers see the count and combined total but not the references; the oversight roles still see them. |
+| 3 | The CSV guard against spreadsheet formulas missed cells starting with a tab or carriage return. | Those are escaped too. |
+
 ## Before any real use (deployment blockers)
 
 1. ~~Real login~~ ✅ and ~~CSRF protection~~ ✅ (above). Better still: the
@@ -119,5 +139,5 @@ security headers, and no public CDNs.
 5. **Check third-party libraries** for known vulnerabilities (e.g. `pip-audit`),
    and move to a supported Python version (this Mac has 3.7).
 6. **Virus scanning** of uploaded files.
-7. Run `/security-review` again after these, and a proper test by the
+7. ~~Run `/security-review` again~~ ✅ (above). Run it again after the remaining items, and a proper test by the
    security team before going live.

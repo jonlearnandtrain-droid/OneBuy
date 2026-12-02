@@ -528,6 +528,8 @@ def request_detail(request: Request, request_id: int, error: str = "", done: str
     me = current_user(request)
     with db.get_conn() as conn:  # R14: never shown to the requester
         flags = fraud.flags_for(conn, request_id) if fraud.can_see_flags(me, req) else []
+    if not workflow.sees_everything(me):  # need to know: no references to other requests
+        flags = [dict(f, reason=fraud.without_references(f["reason"])) for f in flags]
     return render(request, "request.html", {
         "flags": flags,
         "rule_labels": fraud.RULE_LABELS,

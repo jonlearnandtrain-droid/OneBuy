@@ -604,7 +604,14 @@ def add_comment(request_id, user_id, body):
         involved += [r["user_id"] for r in conn.execute(
             "SELECT user_id FROM events WHERE request_id = ? AND action = ? ORDER BY id",
             (request_id, COMMENT))]
-        told = [i for i in dict.fromkeys(involved) if i != user_id]
+        candidates = [i for i in dict.fromkeys(involved) if i != user_id]
+        people = {r["id"]: r for r in conn.execute(
+            "SELECT * FROM users WHERE id IN ({})".format(",".join("?" * len(candidates))),
+            candidates)} if candidates else {}
+    # Need to know: someone who has dropped off the route (e.g. after a resubmit)
+    # isn't sent comments on a request they can no longer open
+    told = [i for i in candidates if i in people and can_view(request_id, people[i])]
+    with get_conn() as conn:
         conn.execute(
             """INSERT INTO events (request_id, user_id, action, note)
                VALUES (?, ?, ?, ?)""", (request_id, user_id, COMMENT, body))
@@ -937,7 +944,7 @@ CSV_HEADERS = [
 def _csv_safe(value):
     """Stop spreadsheet programs treating a cell as a formula (CSV injection)."""
     text = "" if value is None else str(value)
-    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
 def export_csv(requester_id=None, filters=None, viewer=None):

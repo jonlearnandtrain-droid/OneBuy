@@ -14,6 +14,7 @@ The rules (numbers are in config.py):
 4. Self-approval attempt - someone tries to approve their own request
    (it's already blocked by R2; this logs it).
 """
+import re
 from datetime import datetime, timedelta
 
 from app import config, notifier
@@ -177,6 +178,16 @@ def flag_count(conn, viewer_id):
 def flags_for(conn, request_id):
     return conn.execute("SELECT * FROM flags WHERE request_id = ? ORDER BY id",
                         (request_id,)).fetchall()
+
+
+_REFS = re.compile(r" \(OB-\d+(?:, OB-\d+)*\)")
+
+
+def without_references(reason):
+    """The flag text without the list of request references, e.g. for an
+    approver who can't open the requester's other requests (need to know).
+    The count and combined total stay, as the approver needs them."""
+    return _REFS.sub("", reason)
 
 
 def flagged_requests(conn, viewer_id):

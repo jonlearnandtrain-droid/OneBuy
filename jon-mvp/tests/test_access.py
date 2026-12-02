@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app import audit, auth, config, db, notifier, workflow
+from app import audit, auth, config, db, fraud, notifier, workflow
 from tests.test_login import call
 
 PDF = b"%PDF-1.4\n% test quote\n%%EOF\n"
@@ -117,6 +117,49 @@ class AccessTests(unittest.TestCase):
         rid = self.raise_request(100)
         with self.assertRaises(workflow.WorkflowError):
             workflow.add_comment(rid, self.users["Pat Principal"], "Nosy question")
+
+    def test_people_who_lose_access_stop_getting_comments(self):
+        # £30,000: Sam (line manager), then Lee Lead (business unit), then finance
+        rid = self.raise_request(30000)
+        workflow.add_comment(rid, self.users["Lee Lead"], "Which model is this?")
+        workflow.decide(rid, self.users["Sam Senior"], "returned", "Cheaper please")
+        workflow.resubmit(rid, self.users["Alex Engineer"],
+                          {"title": "Kit", "cost_centre": "INF-001", "justification": "Needed"},
+                          [{"line_type": "Hardware", "item_name": "Thing",
+                            "unit_price": "100", "quantity": "1"}])
+        self.assertNotIn("Lee Lead", self.who_can_see(rid))  # off the new, smaller route
+
+        def comments_to(name):
+            with db.get_conn() as conn:
+                return conn.execute(
+                    "SELECT COUNT(*) FROM notifications WHERE to_user_id = ? AND message LIKE ?",
+                    (self.users[name], "%commented%")).fetchone()[0]
+        before = comments_to("Lee Lead")
+        workflow.add_comment(rid, self.users["Alex Engineer"], "Updated to the cheaper one")
+        self.assertEqual(comments_to("Lee Lead"), before)  # not told any more
+        self.assertGreater(comments_to("Sam Senior"), 0)   # still involved
+
+    def test_split_warning_hides_other_references_from_approvers(self):
+        laptop = [{"line_type": "Hardware", "item_name": "Laptop", "unit_price": "600",
+                   "quantity": "1"}]
+        header = {"title": "Laptop", "cost_centre": "INF-001", "justification": "Needed"}
+        workflow.create_request(self.users["Alex Engineer"], header, laptop)
+        second = workflow.create_request(self.users["Alex Engineer"], header, laptop)
+        refs = "(OB-0001, OB-0002)"
+        with db.get_conn() as conn:
+            stored = [f["reason"] for f in fraud.flags_for(conn, second)]
+        self.assertTrue(any(refs in r for r in stored))
+        url = "/requests/{}".format(second)
+        sam_body = call("GET", url, cookies=self.as_user("Sam Senior")[0])[2]   # approver
+        self.assertIn("add up to", sam_body)
+        self.assertNotIn(refs, sam_body)
+        sian_body = call("GET", url, cookies=self.as_user("Sian Finance")[0])[2]  # oversight
+        self.assertIn(refs, sian_body)
+
+    def test_csv_guard_covers_tab_and_carriage_return(self):
+        for start in ("=", "+", "-", "@", "\t", "\r"):
+            self.assertTrue(workflow._csv_safe(start + "cmd").startswith("'"), repr(start))
+        self.assertEqual(workflow._csv_safe("Laptop"), "Laptop")
 
     # ----- through the web pages (as a browser would) -----
 

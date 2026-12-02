@@ -110,7 +110,7 @@ All limits are in [`app/config.py`](app/config.py).
 | `app/templates/` | The HTML pages |
 | `tests/test_workflow.py` | 107 tests for the rules |
 | `tests/test_login.py` | 14 tests for signing in, sessions and form protection |
-| `tests/test_access.py` | 8 tests for who can see which requests |
+| `tests/test_access.py` | 11 tests for who can see which requests (and the second security review's fixes) |
 | `tests/test_ncsc.py` | 9 tests for the NCSC review quick wins |
 | `tests/test_idle.py` | 7 tests for signing out after 30 minutes without activity |
 | `ACCESSIBILITY.md` | What was checked for accessibility, what was fixed and what's left |
