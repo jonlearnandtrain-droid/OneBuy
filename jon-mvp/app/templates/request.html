@@ -262,10 +262,10 @@
     <h2 class="font-semibold mb-4">Approval route</h2>
     <ol class="space-y-3">
       {% for a in approvals %}
-      {% set icon = {"approved": "✓", "rejected": "✗", "returned": "↩&#xFE0E;", "not needed": "–"}.get(a.decision, loop.index) %}
+      {% set icon = {"approved": "✓", "rejected": "✗", "returned": "↩", "not needed": "–"}.get(a.decision, loop.index) %}
       {% set colour = {"approved": "bg-emerald-100 text-emerald-800", "rejected": "bg-rose-100 text-rose-800", "returned": "bg-orange-100 text-orange-800", "not needed": "bg-slate-100 text-slate-600"}.get(a.decision, "bg-amber-100 text-amber-800") %}
       <li class="flex items-start gap-3">
-        <span class="mt-0.5 w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-sm font-semibold {{ colour }}">{{ icon }}</span>
+        <span class="mt-0.5 w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-sm font-semibold {{ colour }}">{{ icon }}{% if a.decision == "returned" %}&#xFE0E;{% endif %}</span>{# &#xFE0E; = show ↩ as text, not an emoji; it must sit outside {{ }} or it's printed as-is #}
         <div class="text-sm">
           <div class="font-medium">{{ step_labels[a.step_type] }}: {{ a.approver_name }}</div>
           <div class="text-slate-500">

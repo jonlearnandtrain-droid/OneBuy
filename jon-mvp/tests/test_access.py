@@ -146,6 +146,12 @@ class AccessTests(unittest.TestCase):
         self.assertEqual(call("GET", "/attachments/{}".format(file_id), cookies=sam)[0], 200)
         self.assertIn("Kit", call("GET", "/", cookies=sam)[2])
 
+        # Sent back for changes: the ↩ symbol shows, not a code like "&#xFE0E;"
+        workflow.decide(rid, self.users["Sam Senior"], "returned", "Add a second quote")
+        body = call("GET", "/requests/{}".format(rid), cookies=sam)[2]
+        self.assertIn("↩&#xFE0E;</span>", body)
+        self.assertNotIn("&amp;#xFE0E;", body)
+
         sian, _ = self.as_user("Sian Finance")  # oversight
         self.assertEqual(call("GET", "/metrics", cookies=sian)[0], 200)
         self.assertEqual(call("GET", "/export.csv?scope=all", cookies=sian)[0], 200)
