@@ -30,6 +30,7 @@ def pence(amount):
 
 STATUS_COLOURS = {
     workflow.REJECTED: "bg-rose-100 text-rose-800",
+    workflow.RETURNED: "bg-orange-100 text-orange-800",
     workflow.DELIVERED: "bg-emerald-100 text-emerald-800",
     workflow.BOUGHT: "bg-emerald-100 text-emerald-800",
     workflow.APPROVED_SELF_PURCHASE: "bg-sky-100 text-sky-800",
@@ -109,13 +110,54 @@ LINE_FIELDS = ["line_type", "item_name", "sku", "description", "unit_price", "qu
 BLANK_LINE = {"line_type": "Hardware", "quantity": "1"}
 
 
-def new_form(request: Request, header=None, lines=None, error=None, status_code=200):
+def new_form(request: Request, header=None, lines=None, error=None, status_code=200,
+             edit_req=None):
+    """The request form: blank for a new request, or filled in to edit (R3)."""
     return render(request, "new.html", {
         "form": header or {},
         "lines": lines or [dict(BLANK_LINE)],
         "line_types": config.LINE_TYPES,
         "error": error,
+        "edit_req": edit_req,
     }, status_code=status_code)
+
+
+def _pounds_text(pence_amount):
+    return "{:.2f}".format(pence_amount / 100)
+
+
+@app.get("/requests/{request_id}/edit")
+def edit_request_form(request: Request, request_id: int):
+    req, approvals, _events = workflow.get_request(request_id)
+    if req is None:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if req["requester_id"] != current_user(request)["id"] or req["status"] != workflow.RETURNED:
+        return RedirectResponse("/requests/{}?error={}".format(
+            request_id, quote("Only the requester can edit a request that's been sent back")),
+            status_code=303)
+    returned = next((a for a in approvals if a["decision"] == "returned"), None)
+    header = {k: req[k] for k in ("title", "cost_centre", "justification")}
+    lines = [{"line_type": l["line_type"], "item_name": l["item_name"], "sku": l["sku"],
+              "description": l["description"],
+              "unit_price": _pounds_text(l["unit_price_pence"]),
+              "quantity": str(l["quantity"])}
+             for l in workflow.get_lines(request_id)]
+    return new_form(request, header, lines, edit_req={"req": req, "returned": returned})
+
+
+@app.post("/requests/{request_id}/resubmit")
+async def resubmit_request(request: Request, request_id: int):
+    form = await request.form()
+    header = {k: form.get(k, "") for k in ("title", "cost_centre", "justification")}
+    lines = lines_from_form(form)
+    try:
+        workflow.resubmit(request_id, current_user(request)["id"], header, lines)
+    except (workflow.ValidationError, workflow.WorkflowError) as e:
+        req, approvals, _ = workflow.get_request(request_id)
+        returned = next((a for a in approvals if a["decision"] == "returned"), None)
+        return new_form(request, header, lines, str(e), status_code=400,
+                        edit_req={"req": req, "returned": returned})
+    return RedirectResponse("/requests/{}".format(request_id), status_code=303)
 
 
 @app.get("/requests/new")

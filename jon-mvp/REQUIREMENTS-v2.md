@@ -23,7 +23,7 @@ Priorities marked *(suggested)* are Claude's suggestions for Jon to confirm.
 |---|---|---|---|
 | R1 | Multiple lines per request | ✅ Done | L ⚠️ |
 | R2 | Stop self-approval | ✅ Done | S |
-| R3 | Send back for changes | Should *(suggested)* | M ⚠️ |
+| R3 | Send back for changes | ✅ Done | M ⚠️ |
 | R4 | Live approval route preview | ✅ Done | S–M |
 | R5 | Move the cost centre field | ✅ Done | S |
 | R6 | Charge to several cost centres | Should *(suggested)* | M–L ⚠️ |
@@ -435,3 +435,4 @@ session gets summarised.
 | 2 Dec, lunch | **Built batch 1: R1 (multi-line), R5 (form layout), R2 (no self-approval), R9 (PO number, supplier, expected delivery).** 30 tests passing. Every demo user now has a line manager so anyone can raise a request. |
 | 2 Dec, lunch | Added Load sample data button (8 requests, one at each stage) for demos. |
 | 2 Dec, lunch | **Built R4 (live approval route preview)** on the new request form. 34 tests passing. |
+| 2 Dec, lunch | **Built R3 (send back for changes).** Approvers can send back with a comment; the requester edits and resubmits; the route is worked out again and approval restarts from the line manager; timeline keeps the history. Added a 'sent back' sample request (9 samples). 38 tests passing. |

@@ -288,6 +288,56 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(route, ["Pat Principal", "Chris Chief", "Leo Finance"])
         self.assertEqual(len(route), len(set(route)))
 
+    # ----- R3: send back for changes -----
+
+    def test_send_back_needs_a_comment(self):
+        rid = self.raise_request(5_000)
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.decide(rid, self.users["Sam Senior"], "returned", "")
+
+    def test_send_back_then_resubmit_starts_approval_again(self):
+        rid = self.raise_request(5_000)
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        workflow.decide(rid, self.users["Sian Finance"], "returned", "Please add a quote")
+        self.assertEqual(self.status(rid), workflow.RETURNED)
+        self.assertIn("Please add a quote", self.inbox("Alex Engineer")[-1])
+        self.assertEqual([r["id"] for r in workflow.waiting_for(self.users["Alex Engineer"])], [rid])
+
+        workflow.resubmit(rid, self.users["Alex Engineer"],
+                          {"title": "Test request v2", "cost_centre": "INF-001",
+                           "justification": "Quote attached"},
+                          [{"line_type": "Hardware", "item_name": "Thing",
+                            "unit_price": "4000", "quantity": "1"}])
+        req, approvals, events = workflow.get_request(rid)
+        self.assertEqual(req["status"], workflow.AWAITING_LINE_MANAGER)
+        self.assertEqual(req["title"], "Test request v2")
+        self.assertEqual(req["total_pence"], pounds(4_000))
+        self.assertEqual([a["decision"] for a in approvals], ["pending", "pending"])
+        actions = [e["action"] for e in events]
+        self.assertIn("Finance partner sent back for changes", actions)
+        self.assertEqual(actions[-1], "Resubmitted after changes")
+        self.assertIn("£5,000.00 to £4,000.00", events[-1]["note"])
+        self.assertIn("approval is needed", self.inbox("Sam Senior")[-1])
+
+    def test_resubmit_works_out_a_new_route(self):
+        rid = self.raise_request(5_000)
+        workflow.decide(rid, self.users["Sam Senior"], "returned", "Add the installation")
+        workflow.resubmit(rid, self.users["Alex Engineer"],
+                          {"title": "T", "cost_centre": "X", "justification": "Y"},
+                          [{"line_type": "Hardware", "item_name": "Thing",
+                            "unit_price": "75000", "quantity": "1"}])
+        self.assertEqual(self.route(rid), ["Sam Senior", "Lee Lead", "Sian Finance"])
+
+    def test_only_requester_can_resubmit_and_only_when_returned(self):
+        rid = self.raise_request(5_000)
+        header = {"title": "T", "cost_centre": "X", "justification": "Y"}
+        lines = [{"line_type": "Other", "item_name": "Z", "unit_price": "1", "quantity": "1"}]
+        with self.assertRaises(workflow.WorkflowError):  # not sent back yet
+            workflow.resubmit(rid, self.users["Alex Engineer"], header, lines)
+        workflow.decide(rid, self.users["Sam Senior"], "returned", "Fix it")
+        with self.assertRaises(workflow.WorkflowError):  # not the requester
+            workflow.resubmit(rid, self.users["Sam Senior"], header, lines)
+
     # ----- R4: live route preview -----
 
     def test_preview_matches_real_route_and_saves_nothing(self):
@@ -316,16 +366,17 @@ class DecisionTests(unittest.TestCase):
 
     def test_sample_data_loads_at_expected_stages(self):
         from app import sample_data
-        self.assertEqual(sample_data.load_sample_data(), 8)
+        self.assertEqual(sample_data.load_sample_data(), 9)
         statuses = [r["status"] for r in reversed(workflow.list_requests())]
         self.assertEqual(statuses, [
             workflow.AWAITING_LINE_MANAGER, workflow.APPROVED_SELF_PURCHASE,
             workflow.DELIVERED, workflow.REJECTED, workflow.AWAITING_BUSINESS_UNIT,
             workflow.AWAITING_FINANCE, workflow.AWAITING_ORDER, workflow.ORDERED,
+            workflow.RETURNED,
         ])
         # Loading twice gives the same set again (it replaces, not adds)
         sample_data.load_sample_data()
-        self.assertEqual(len(workflow.list_requests()), 8)
+        self.assertEqual(len(workflow.list_requests()), 9)
 
     # ----- R9: PO details -----
 

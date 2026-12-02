@@ -13,7 +13,7 @@ def _line(line_type, item, price, qty=1, sku="", description=""):
 
 
 # Each sample: (requester, title, cost centre, justification, lines, steps).
-# Steps run in order: ("approve", name), ("reject", name, reason),
+# Steps run in order: ("approve", name), ("reject"/"return", name, reason),
 # ("order", name, po, supplier, expected), ("receive", name), ("deliver", name),
 # ("bought", name).
 SAMPLES = [
@@ -66,6 +66,12 @@ SAMPLES = [
       _line("Consumables", "Label printer tape", 25, 16)],
      [("approve", "Lee Lead"), ("approve", "Sian Finance"),
       ("order", "Priya Procurement", "PO-48117", "Cable World", "2026-12-05")]),  # waiting for Gus
+
+    ("Alex Engineer", "Wireless access points", "NET-011",
+     "Poor Wi-Fi coverage on the second floor",
+     [_line("Hardware", "Wireless access point", 450, 6, "WAP-6E")],
+     [("return", "Sam Senior",
+       "Please add the mounting kits and installation, and attach the supplier quote.")]),  # back with Alex
 ]
 
 
@@ -87,6 +93,8 @@ def load_sample_data():
                 workflow.decide(rid, who, "approved")
             elif kind == "reject":
                 workflow.decide(rid, who, "rejected", step[2])
+            elif kind == "return":
+                workflow.decide(rid, who, "returned", step[2])
             elif kind == "order":
                 workflow.advance(rid, who, po_number=step[2], supplier_name=step[3],
                                  expected_delivery=step[4])

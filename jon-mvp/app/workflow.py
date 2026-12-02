@@ -23,6 +23,7 @@ DELIVERED = "Delivered"
 APPROVED_SELF_PURCHASE = "Approved to self-purchase"
 BOUGHT = "Bought and received"
 REJECTED = "Rejected"
+RETURNED = "Returned for changes"   # R3: sent back to the requester to edit
 
 CLOSED_STATUSES = {DELIVERED, BOUGHT, REJECTED}
 
@@ -239,6 +240,35 @@ def preview_route(requester_id, lines):
     return result
 
 
+def _validate_header(header):
+    labels = {"title": "Request title", "cost_centre": "Cost centre",
+              "justification": "Justification"}
+    for field, label in labels.items():
+        if not _clean(header.get(field)):
+            raise ValidationError("{} is required".format(label))
+
+
+def _save_lines_and_route(conn, request_id, requester_id, clean_lines, total):
+    """Save a request's lines and approval route (used on create and resubmit)."""
+    steps = resolve_route(conn, requester_id, total)
+    for n, line in enumerate(clean_lines, start=1):
+        conn.execute(
+            """INSERT INTO request_lines (request_id, line_no, line_type,
+                   item_name, sku, description, unit_price_pence, quantity,
+                   line_total_pence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (request_id, n, line["line_type"], line["item_name"], line["sku"],
+             line["description"], line["unit_price_pence"], line["quantity"],
+             line["line_total_pence"]),
+        )
+    for order, (step_type, role, limit, approver_id) in enumerate(steps, start=1):
+        conn.execute(
+            """INSERT INTO approvals (request_id, step_order, step_type,
+                   approver_id, approver_role, approver_limit_pence)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (request_id, order, step_type, approver_id, role, limit),
+        )
+
+
 def create_request(requester_id, header, lines):
     """Validate and save a new request with its lines. Returns the new request id.
 
@@ -246,17 +276,12 @@ def create_request(requester_id, header, lines):
     lines:  list of dicts with line_type, item_name, sku, description,
             unit_price, quantity
     """
-    labels = {"title": "Request title", "cost_centre": "Cost centre",
-              "justification": "Justification"}
-    for field, label in labels.items():
-        if not _clean(header.get(field)):
-            raise ValidationError("{} is required".format(label))
+    _validate_header(header)
     clean_lines = validate_lines(lines)
     total = sum(l["line_total_pence"] for l in clean_lines)
 
     with get_conn() as conn:
-        steps = resolve_route(conn, requester_id, total)
-
+        resolve_route(conn, requester_id, total)  # check a route exists first
         cur = conn.execute(
             """INSERT INTO requests (requester_id, title, cost_centre,
                    justification, total_pence, route, status)
@@ -268,22 +293,7 @@ def create_request(requester_id, header, lines):
         request_id = cur.lastrowid
         conn.execute("UPDATE requests SET reference = ? WHERE id = ?",
                      ("OB-{:04d}".format(request_id), request_id))
-        for n, line in enumerate(clean_lines, start=1):
-            conn.execute(
-                """INSERT INTO request_lines (request_id, line_no, line_type,
-                       item_name, sku, description, unit_price_pence, quantity,
-                       line_total_pence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (request_id, n, line["line_type"], line["item_name"], line["sku"],
-                 line["description"], line["unit_price_pence"], line["quantity"],
-                 line["line_total_pence"]),
-            )
-        for order, (step_type, role, limit, approver_id) in enumerate(steps, start=1):
-            conn.execute(
-                """INSERT INTO approvals (request_id, step_order, step_type,
-                       approver_id, approver_role, approver_limit_pence)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (request_id, order, step_type, approver_id, role, limit),
-            )
+        _save_lines_and_route(conn, request_id, requester_id, clean_lines, total)
         conn.execute(
             """INSERT INTO events (request_id, user_id, action, to_status)
                VALUES (?, ?, 'Request raised', ?)""",
@@ -291,6 +301,46 @@ def create_request(requester_id, header, lines):
         )
         _announce(conn, request_id, AWAITING_LINE_MANAGER)
     return request_id
+
+
+def resubmit(request_id, user_id, header, lines):
+    """R3: the requester edits a returned request and sends it again.
+
+    Lines and approvals are replaced, the route is worked out again from the
+    new total, and approval starts again from the line manager. The timeline
+    keeps the full history.
+    """
+    _validate_header(header)
+    clean_lines = validate_lines(lines)
+    total = sum(l["line_total_pence"] for l in clean_lines)
+
+    with get_conn() as conn:
+        req = conn.execute("SELECT * FROM requests WHERE id = ?",
+                           (request_id,)).fetchone()
+        if req is None:
+            raise WorkflowError("Request not found")
+        if req["requester_id"] != user_id:
+            raise WorkflowError("Only the person who raised this request can edit it")
+        if req["status"] != RETURNED:
+            raise WorkflowError("This request can only be edited after it's been sent back")
+
+        old_total = req["total_pence"]
+        conn.execute("DELETE FROM request_lines WHERE request_id = ?", (request_id,))
+        conn.execute("DELETE FROM approvals WHERE request_id = ?", (request_id,))
+        conn.execute(
+            """UPDATE requests SET title = ?, cost_centre = ?, justification = ?,
+                   total_pence = ?, route = ?, status = ? WHERE id = ?""",
+            (_clean(header["title"]), _clean(header["cost_centre"]),
+             _clean(header["justification"]), total, route_for(total),
+             AWAITING_LINE_MANAGER, request_id))
+        _save_lines_and_route(conn, request_id, user_id, clean_lines, total)
+        note = "" if total == old_total else "Total changed from £{:,.2f} to £{:,.2f}".format(
+            old_total / 100, total / 100)
+        conn.execute(
+            """INSERT INTO events (request_id, user_id, action, from_status,
+                   to_status, note) VALUES (?, ?, 'Resubmitted after changes', ?, ?, ?)""",
+            (request_id, user_id, RETURNED, AWAITING_LINE_MANAGER, note))
+        _announce(conn, request_id, AWAITING_LINE_MANAGER)
 
 
 def _users_with_role(conn, role):
@@ -316,6 +366,9 @@ def _announce(conn, request_id, status, comment=""):
     elif status == REJECTED:
         notifier.notify(conn, request_id, requester, subject,
                         "Your request was rejected. Reason: {}".format(comment))
+    elif status == RETURNED:
+        notifier.notify(conn, request_id, requester, subject,
+                        "Sent back for changes: {} Please edit and resubmit.".format(comment))
     elif status == AWAITING_ORDER:
         notifier.notify(conn, request_id, _users_with_role(conn, "Procurement"),
                         subject, "Fully approved. Please place the order.")
@@ -341,12 +394,18 @@ def _announce(conn, request_id, status, comment=""):
 # ---------- approve / reject ----------
 
 def decide(request_id, user_id, decision, comment=""):
-    """Record an approve or reject decision on the current approval step."""
-    if decision not in ("approved", "rejected"):
-        raise WorkflowError("Decision must be approved or rejected")
+    """Record a decision on the current approval step.
+
+    decision: 'approved', 'rejected' (final) or 'returned' (R3: sent back to
+    the requester for changes).
+    """
+    if decision not in ("approved", "rejected", "returned"):
+        raise WorkflowError("Decision must be approved, rejected or returned")
     comment = (comment or "").strip()
     if decision == "rejected" and not comment:
         raise WorkflowError("Please give a reason for rejecting")
+    if decision == "returned" and not comment:
+        raise WorkflowError("Please say what needs changing")
 
     with get_conn() as conn:
         req = conn.execute(
@@ -372,9 +431,9 @@ def decide(request_id, user_id, decision, comment=""):
             (decision, comment, step["id"]),
         )
 
-        if decision == "rejected":
-            new_status = REJECTED
-            # Later steps are no longer needed
+        if decision in ("rejected", "returned"):
+            new_status = REJECTED if decision == "rejected" else RETURNED
+            # Later steps aren't needed (a resubmission builds a fresh route)
             conn.execute(
                 """UPDATE approvals SET decision = 'not needed'
                    WHERE request_id = ? AND decision = 'pending'""",
@@ -396,7 +455,8 @@ def decide(request_id, user_id, decision, comment=""):
 
         conn.execute("UPDATE requests SET status = ? WHERE id = ?",
                      (new_status, request_id))
-        action = "{} {}".format(STEP_LABELS[step["step_type"]], decision)
+        action = "{} {}".format(STEP_LABELS[step["step_type"]],
+                                "sent back for changes" if decision == "returned" else decision)
         conn.execute(
             """INSERT INTO events (request_id, user_id, action, from_status,
                    to_status, note) VALUES (?, ?, ?, ?, ?, ?)""",
@@ -541,8 +601,12 @@ def waiting_for(user_id):
                 ",".join("?" * len(statuses))),
             statuses,
         ).fetchall()
+        returned = conn.execute(  # R3: requests sent back to this user to edit
+            _LIST_SQL + " WHERE r.status = ? AND r.requester_id = ? ORDER BY r.id",
+            (RETURNED, user_id),
+        ).fetchall()
     fulfilment = [r for r in candidates if can_do(next_action(r), r, user)]
-    return list(approvals) + fulfilment
+    return list(returned) + list(approvals) + fulfilment
 
 
 CSV_HEADERS = [

@@ -22,14 +22,17 @@
       {{ step_labels[current_step.step_type] }} approval of {{ req.total_pence | pence }}
       (your limit: {{ (current_step.approver_limit_pence // 100) | money if current_step.approver_limit_pence is not none else "no limit" }}).
     </p>
-    <textarea name="comment" rows="2" placeholder="Comment (required if rejecting)"
+    <textarea name="comment" rows="2" placeholder="Comment (required to send back or reject)"
               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></textarea>
-    <div class="mt-3 flex gap-3">
+    <div class="mt-3 flex flex-wrap gap-3">
       <button name="decision" value="approved"
               class="px-4 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">✓ Approve</button>
+      <button name="decision" value="returned"
+              class="px-4 py-2 rounded-lg bg-white border border-orange-300 text-orange-700 hover:bg-orange-50">↩&#xFE0E; Send back for changes</button>
       <button name="decision" value="rejected"
               class="px-4 py-2 rounded-lg bg-white border border-rose-300 text-rose-700 hover:bg-rose-50">✗ Reject</button>
     </div>
+    <p class="mt-2 text-xs text-indigo-700">Send back lets the requester fix something and resubmit. Reject closes the request.</p>
   </form>
   {% else %}
   <div class="mb-6 rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-600">
@@ -37,6 +40,22 @@
     Switch to them in "Acting as" to approve.
   </div>
   {% endif %}
+{% endif %}
+
+{% if req.status == "Returned for changes" %}
+  {% set returned = approvals | selectattr("decision", "equalto", "returned") | first %}
+  <div class="mb-6 rounded-xl border-2 border-orange-300 bg-orange-50 p-5 text-sm">
+    <h2 class="font-semibold text-orange-900">Sent back for changes</h2>
+    {% if returned %}
+    <p class="mt-1 text-orange-900"><strong>{{ returned.approver_name }}</strong>: “{{ returned.comment }}”</p>
+    {% endif %}
+    {% if req.requester_id == me.id %}
+    <a href="/requests/{{ req.id }}/edit"
+       class="inline-block mt-3 px-4 py-2 rounded-lg bg-orange-600 text-white hover:bg-orange-700">Edit and resubmit</a>
+    {% else %}
+    <p class="mt-2 text-orange-800">Waiting for <strong>{{ req.requester_name }}</strong> to edit and resubmit.</p>
+    {% endif %}
+  </div>
 {% endif %}
 
 {% if action %}
@@ -139,8 +158,8 @@
     <h2 class="font-semibold mb-4">Approval route</h2>
     <ol class="space-y-3">
       {% for a in approvals %}
-      {% set icon = {"approved": "✓", "rejected": "✗", "not needed": "–"}.get(a.decision, loop.index) %}
-      {% set colour = {"approved": "bg-emerald-100 text-emerald-800", "rejected": "bg-rose-100 text-rose-800", "not needed": "bg-slate-100 text-slate-400"}.get(a.decision, "bg-amber-100 text-amber-800") %}
+      {% set icon = {"approved": "✓", "rejected": "✗", "returned": "↩&#xFE0E;", "not needed": "–"}.get(a.decision, loop.index) %}
+      {% set colour = {"approved": "bg-emerald-100 text-emerald-800", "rejected": "bg-rose-100 text-rose-800", "returned": "bg-orange-100 text-orange-800", "not needed": "bg-slate-100 text-slate-400"}.get(a.decision, "bg-amber-100 text-amber-800") %}
       <li class="flex items-start gap-3">
         <span class="mt-0.5 w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-sm font-semibold {{ colour }}">{{ icon }}</span>
         <div class="text-sm">
