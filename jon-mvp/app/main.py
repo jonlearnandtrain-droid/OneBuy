@@ -116,7 +116,7 @@ def render(request: Request, template, context=None, status_code=200):
         unread = conn.execute(
             "SELECT COUNT(*) FROM notifications WHERE to_user_id = ? AND read = 0",
             (me["id"],)).fetchone()[0]
-        flag_count = (conn.execute("SELECT COUNT(DISTINCT request_id) FROM flags").fetchone()[0]
+        flag_count = (fraud.flag_count(conn, me["id"])
                       if fraud.can_see_flags(me) else None)  # R14: only for the alert roles
     theme = request.cookies.get(THEME_COOKIE)
     mode = request.cookies.get(MODE_COOKIE)
@@ -421,10 +421,11 @@ def metrics_page(request: Request):
 @app.get("/flags")
 def flags_page(request: Request):
     """R14: every flagged request, for the Deputy Directors."""
-    if not fraud.can_see_flags(current_user(request)):
+    me = current_user(request)
+    if not fraud.can_see_flags(me):
         raise HTTPException(status_code=403, detail="Only Deputy Directors can see this page")
     with db.get_conn() as conn:
-        flagged = fraud.flagged_requests(conn)
+        flagged = fraud.flagged_requests(conn, me["id"])
     return render(request, "flags.html", {"flagged": flagged, "rule_labels": fraud.RULE_LABELS,
                                           "alert_roles": config.FRAUD_ALERT_ROLES})
 

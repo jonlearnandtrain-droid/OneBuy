@@ -39,6 +39,9 @@ MAX_ATTACHMENTS = 5      # per request, of each kind (quotes, receipts...)
 # R14: fraud checks. A flag warns approvers and alerts these roles;
 # it never stops a request.
 FRAUD_ALERT_ROLES = ["Deputy Director", "Deputy Director (Finance)"]
+# Security review fix: if a Deputy Director's own request is flagged, they
+# aren't told (they're the suspect); this role is told instead.
+FRAUD_ESCALATION_ROLE = "Director"
 FRAUD_JUST_UNDER_PERCENT = 5     # total within 5% below a limit
 FRAUD_SPLIT_DAYS = 14            # same item asked for again within 14 days
 FRAUD_SELF_PURCHASE_COUNT = 4    # this many self-purchases...

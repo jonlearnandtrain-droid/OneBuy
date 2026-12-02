@@ -113,11 +113,20 @@ def check(conn, request_id):
     return found
 
 
-def _alert_ids(conn):
-    marks = ",".join("?" * len(config.FRAUD_ALERT_ROLES))
+def _ids_with_roles(conn, roles):
+    marks = ",".join("?" * len(roles))
     return [r["id"] for r in conn.execute(
-        "SELECT id FROM users WHERE role_title IN ({}) ORDER BY id".format(marks),
-        config.FRAUD_ALERT_ROLES)]
+        "SELECT id FROM users WHERE role_title IN ({}) ORDER BY id".format(marks), roles)]
+
+
+def _alert_ids(conn, requester_id=None):
+    """Who to tell about a flag: the Deputy Directors, but never the person
+    who raised the request. If the requester is one of them, the Director
+    is told instead, so the alert still reaches someone above them."""
+    ids = _ids_with_roles(conn, config.FRAUD_ALERT_ROLES)
+    if requester_id in ids:
+        ids += _ids_with_roles(conn, [config.FRAUD_ESCALATION_ROLE])
+    return [i for i in ids if i != requester_id]
 
 
 def record(conn, request_id, flags):
@@ -136,7 +145,7 @@ def record(conn, request_id, flags):
         subject = "Possible fraud: {} {}".format(req["reference"], req["title"])
         body = "Flagged for review. " + " ".join(
             "{}: {}".format(RULE_LABELS[rule], reason) for rule, reason in new)
-        notifier.notify(conn, request_id, _alert_ids(conn), subject, body)
+        notifier.notify(conn, request_id, _alert_ids(conn, req["requester_id"]), subject, body)
     return new
 
 
@@ -157,17 +166,28 @@ def can_see_flags(user, req=None):
     return user["role_title"] in config.FRAUD_ALERT_ROLES
 
 
+def flag_count(conn, viewer_id):
+    """How many flagged requests the viewer can see (not their own)."""
+    return conn.execute(
+        """SELECT COUNT(DISTINCT f.request_id) FROM flags f
+           JOIN requests r ON r.id = f.request_id WHERE r.requester_id != ?""",
+        (viewer_id,)).fetchone()[0]
+
+
 def flags_for(conn, request_id):
     return conn.execute("SELECT * FROM flags WHERE request_id = ? ORDER BY id",
                         (request_id,)).fetchall()
 
 
-def flagged_requests(conn):
-    """Every flagged request with its reasons, most recently flagged first."""
+def flagged_requests(conn, viewer_id):
+    """Every flagged request with its reasons, most recently flagged first.
+    The viewer's own requests are left out, so nobody sees flags about
+    themselves (security review fix)."""
     rows = conn.execute(
         """SELECT r.id, r.reference, r.title, r.total_pence, r.status,
                   u.name AS requester_name, MAX(f.created_at) AS last_flagged
            FROM flags f JOIN requests r ON r.id = f.request_id
            JOIN users u ON u.id = r.requester_id
-           GROUP BY r.id ORDER BY last_flagged DESC, r.id DESC""").fetchall()
+           WHERE r.requester_id != ?
+           GROUP BY r.id ORDER BY last_flagged DESC, r.id DESC""", (viewer_id,)).fetchall()
     return [{"req": r, "flags": flags_for(conn, r["id"])} for r in rows]

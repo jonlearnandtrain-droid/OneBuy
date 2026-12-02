@@ -870,6 +870,31 @@ class DecisionTests(unittest.TestCase):
         self.assertFalse(any("Flagged" in m for m in self.inbox("Alex Engineer")))
         self.assertFalse(any("Flagged" in m for m in self.inbox("Sam Senior")))
 
+    # Security review fix: a Deputy Director never learns their own request is flagged
+
+    def test_deputy_directors_own_flag_goes_to_others_not_them(self):
+        rid = self.raise_request(795, requester="Dana Deputy")  # just under £1,000 inc VAT
+        self.assertFalse(any("Possible fraud" in m for m in self.inbox("Dana Deputy")))
+        self.assertIn("Flagged for review", self.inbox("Dee Finance")[-1])
+        self.assertIn("Flagged for review", self.inbox("Drew Director")[-1])  # told instead
+        with db.get_conn() as conn:
+            self.assertEqual(fraud.flagged_requests(conn, self.users["Dana Deputy"]), [])
+            self.assertEqual(fraud.flag_count(conn, self.users["Dana Deputy"]), 0)
+            self.assertEqual([f["req"]["id"] for f in fraud.flagged_requests(
+                conn, self.users["Dee Finance"])], [rid])
+            self.assertEqual(fraud.flag_count(conn, self.users["Dee Finance"]), 1)
+
+    def test_director_not_told_about_other_peoples_flags(self):
+        self.raise_request(795)  # Alex, not a Deputy Director
+        self.assertFalse(any("Possible fraud" in m for m in self.inbox("Drew Director")))
+
+    def test_deputy_directors_self_approval_attempt_not_sent_to_them(self):
+        rid = self.raise_request(100, requester="Dana Deputy")
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.decide(rid, self.users["Dana Deputy"], "approved")
+        self.assertFalse(any("Possible fraud" in m for m in self.inbox("Dana Deputy")))
+        self.assertIn("Self-approval attempt", self.inbox("Dee Finance")[-1])
+
     def test_flag_does_not_stop_the_request(self):
         rid = self.raise_request(795)
         self.approve_fully(rid)
@@ -898,7 +923,7 @@ class DecisionTests(unittest.TestCase):
         from app import sample_data
         sample_data.load_sample_data()
         with db.get_conn() as conn:
-            flagged = fraud.flagged_requests(conn)
+            flagged = fraud.flagged_requests(conn, viewer_id=0)
         self.assertEqual([f["req"]["reference"] for f in flagged], ["OB-0011"])
         self.assertEqual(sorted(x["rule"] for x in flagged[0]["flags"]),
                          [fraud.JUST_UNDER, fraud.SPLIT])
