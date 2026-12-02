@@ -55,13 +55,13 @@ and it's approved once.
   the request total updates as you type.
 
 **Acceptance criteria (how we'll know it works)**
-- [ ] I can add at least 10 lines to a request and remove any of them before submitting.
-- [ ] Each line shows its own total, and the request total is the sum of the lines.
-- [ ] A request can't be submitted with no lines, or with a line missing item, price or quantity.
-- [ ] The request page shows all lines in a table with the request total.
-- [ ] The approval route is worked out from the request total (same limits as now).
-- [ ] The CSV export includes the lines (see question 6).
-- [ ] Existing tests still pass, and new tests cover a multi-line request.
+- [x] I can add at least 10 lines to a request and remove any of them before submitting.
+- [x] Each line shows its own total, and the request total is the sum of the lines.
+- [x] A request can't be submitted with no lines, or with a line missing item, price or quantity.
+- [x] The request page shows all lines in a table with the request total.
+- [x] The approval route is worked out from the request total (same limits as now).
+- [x] The CSV export includes the lines (see question 6).
+- [x] Existing tests still pass, and new tests cover a multi-line request.
 
 **Questions for Jon** (your answers change how this is built)
 1. **Line types:** which types exist? *Suggestion:* Hardware, Software,
@@ -101,14 +101,14 @@ As the business, I want nobody to approve their own request, so that every
 purchase is checked by someone else.
 
 **Acceptance criteria**
-- [ ] If the requester would be an approver on their own request, the next
+- [x] If the requester would be an approver on their own request, the next
       eligible person approves instead (e.g. a Senior Engineer's own request
       goes to their line manager or the next role up).
-- [ ] Nobody can approve the same request twice (line manager and business
+- [x] Nobody can approve the same request twice (line manager and business
       unit approver must be different people).
-- [ ] The app refuses an approval from the requester even if they try a
+- [x] The app refuses an approval from the requester even if they try a
       direct link.
-- [ ] Tests cover each of the above.
+- [x] Tests cover each of the above.
 
 **Questions**
 - If the requester is a Senior Engineer raising £5k (within their own
@@ -126,13 +126,13 @@ As an approver, I want to send a request back to the requester with a
 comment, so that small problems can be fixed without rejecting it.
 
 **Acceptance criteria**
-- [ ] Approvers get a third button, **Send back**, which needs a comment.
-- [ ] The request goes to a new status, **Returned for changes**, and the
+- [x] Approvers get a third button, **Send back**, which needs a comment.
+- [x] The request goes to a new status, **Returned for changes**, and the
       requester is notified with the comment.
-- [ ] The requester can edit the request and resubmit it.
-- [ ] On resubmission the approval route is worked out again (the total may
+- [x] The requester can edit the request and resubmit it.
+- [x] On resubmission the approval route is worked out again (the total may
       have changed), and previous approvals are cleared.
-- [ ] The timeline shows the send-back and the resubmission.
+- [x] The timeline shows the send-back and the resubmission.
 
 **Questions**
 - After resubmitting, should approval start again from the line manager?
@@ -149,10 +149,10 @@ As a requester, I want to see who will need to approve my request while I
 fill it in, so that I know how long it might take and who to chase.
 
 **Acceptance criteria**
-- [ ] As the total changes, the form shows the route, e.g.
+- [x] As the total changes, the form shows the route, e.g.
       "Sam Senior → Chris Chief → Leo Finance → procurement".
-- [ ] It shows whether it will be self-purchase (under £1,000) or procurement.
-- [ ] It updates within a second of typing, with no page reload (htmx).
+- [x] It shows whether it will be self-purchase (under £1,000) or procurement.
+- [x] It updates within a second of typing, with no page reload (htmx).
 
 **Questions**
 - None. Builds on R1 (the total will come from all the lines).
@@ -168,8 +168,8 @@ As a requester, I want the form fields in a logical order, so that the
 form is quick and natural to fill in.
 
 **Acceptance criteria**
-- [ ] Cost centre is no longer between SKU and description.
-- [ ] *Suggested layout:* request details first (title, cost centre,
+- [x] Cost centre is no longer between SKU and description.
+- [x] *Suggested layout:* request details first (title, cost centre,
       justification), then the item lines, then the totals.
 
 **Questions**
@@ -263,9 +263,9 @@ As a requester, I want to see the purchase order (PO) number once
 procurement has ordered my item, so that I can track it with the supplier.
 
 **Acceptance criteria**
-- [ ] When procurement marks a request as ordered, they enter the **PO
+- [x] When procurement marks a request as ordered, they enter the **PO
       number** (and optionally the supplier name and expected delivery date).
-- [ ] The PO number shows clearly on the request page, in My requests and
+- [x] The PO number shows clearly on the request page, in My requests and
       in the CSV.
 
 **Notes:** the MVP already asks procurement for a "Supplier order reference"
