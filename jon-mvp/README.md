@@ -26,6 +26,33 @@ cd ~/OneBuy/jon-mvp
 Then open http://127.0.0.1:8000. The database (`onebuy.db`) and 12 demo users
 are created automatically the first time.
 
+### Signing in
+
+Every page needs you to sign in with an email and password. Demo users'
+emails are `first.last@onebuy.test` (for example `sam.senior@onebuy.test`).
+Nobody has a password until you set one:
+
+```bash
+cd ~/OneBuy/jon-mvp
+.venv/bin/python -m app.set_password sam.senior@onebuy.test
+```
+
+It asks for the password twice (at least 12 characters). Passwords are stored
+hashed, never as plain text. Changing a password signs that person out everywhere.
+
+### Demo mode (for playbacks)
+
+Start the app with `ONEBUY_DEMO=1` to get one-click "sign in as" buttons on the
+sign-in page, a "Switch user" link at the top, and the Setup buttons that load
+sample data or reset the demo:
+
+```bash
+cd ~/OneBuy/jon-mvp
+ONEBUY_DEMO=1 .venv/bin/uvicorn app.main:app --reload
+```
+
+Demo mode is off unless you turn it on. Never use it for real data.
+
 Run the tests:
 
 ```bash
@@ -35,14 +62,15 @@ cd ~/OneBuy/jon-mvp
 
 ## How to use it
 
-- **Acting as** (purple bar at the top): switch between demo users. There's no
-  real login yet.
+- **Top bar:** who you're signed in as and a Sign out button (plus "Switch user"
+  in demo mode).
 - **Home:** Waiting for me, My requests and All requests, with CSV downloads.
 - **New request:** add one or more item lines; the total and route are worked out for you.
 - **Request page:** the approval route, the timeline, and an action box when
   it's your turn.
 - **Notifications:** simulated emails (also written to `notifications.log`).
-- **Setup:** demo users, approval limits and a **Reset demo data** button.
+- **Setup:** demo users, approval limits and theme (plus **Load sample data** and
+  **Reset demo data** in demo mode).
 
 ## The workflow
 
@@ -58,7 +86,9 @@ All limits are in [`app/config.py`](app/config.py).
 
 | File | What it does |
 |---|---|
-| `app/main.py` | Web pages and buttons |
+| `app/main.py` | Web pages and buttons, and the sign-in guard on every page |
+| `app/auth.py` | Passwords (hashed), sign-in sessions and form (CSRF) protection |
+| `app/set_password.py` | Command to set someone's password |
 | `app/workflow.py` | The rules: approval route, approve/reject, ordering, CSV |
 | `app/config.py` | Approval limits and the £1,000 threshold |
 | `app/attachments.py` | Attached files (quotes, receipts, delivery notes): file checks and storage (files go in `uploads/`) |
@@ -68,11 +98,14 @@ All limits are in [`app/config.py`](app/config.py).
 | `app/db.py` | Database tables and demo users |
 | `app/templates/` | The HTML pages |
 | `tests/test_workflow.py` | 107 tests for the rules |
+| `tests/test_login.py` | 14 tests for signing in, sessions and form protection |
 | `ACCESSIBILITY.md` | What was checked for accessibility, what was fixed and what's left |
 | `SECURITY.md` | Security review results, the fix, and what must happen before real use |
 
 ## Known limits (MVP)
 
-- No real login: anyone can act as anyone.
+- Sign-in is email and password, set by an administrator from the command line.
+  A real company would use its own single sign-on (e.g. Microsoft) instead.
+- No lockout after repeated wrong passwords yet.
 - One demo user per role. Nobody can approve their own request (R2).
 - Python 3.7 on this Mac, so packages are pinned to older versions.

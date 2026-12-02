@@ -9,25 +9,31 @@
   {% include "themes/dark.html" %}
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
+<body class="bg-slate-50 text-slate-800 min-h-screen"{% if csrf_token %} hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'{% endif %}>
   {# Accessibility: lets keyboard and screen-reader users jump past the menus #}
   <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-indigo-700 focus:shadow-lg">Skip to main content</a>
   <div class="{% if theme == 'minimal' %}bg-[#e8e8ed] text-[#1d1d1f]{% else %}bg-ink text-slate-100{% endif %} text-sm">
-    <form method="post" action="/act-as" class="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center gap-2">
-      <label for="act-as" class="font-medium">Acting as</label>
-      <select id="act-as" name="user_id" onchange="this.form.submit()"
-              class="rounded-md bg-white text-slate-800 px-2 py-1 text-sm">
-        {% for u in users %}
-        <option value="{{ u.id }}" {% if u.id == me.id %}selected{% endif %}>{{ u.name }} – {{ u.role_title }}</option>
-        {% endfor %}
-      </select>
-      <noscript><button class="underline">Switch</button></noscript>
-      <span class="{% if theme == 'minimal' %}text-[#515154]{% else %}text-slate-400{% endif %} text-xs">Demo only: no real login yet</span>
-    </form>
+    {% if me %}
+    <div class="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span>Signed in as <strong class="font-medium">{{ me.name }}</strong>
+        <span class="{% if theme == 'minimal' %}text-[#515154]{% else %}text-slate-400{% endif %}">· {{ me.role_title }}</span></span>
+      {% if demo_mode %}
+      <span class="rounded-full bg-amber-700 text-white px-2 py-0.5 text-xs">Demo mode</span>
+      <a href="/login?switch=1&amp;next={{ request.url.path | urlencode }}" class="underline underline-offset-2">Switch user</a>
+      {% endif %}
+      <form method="post" action="/logout" class="ml-auto">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="underline underline-offset-2">Sign out</button>
+      </form>
+    </div>
+    {% else %}
+    <div class="max-w-5xl mx-auto px-4 py-2">Purchase requests, made simple.</div>
+    {% endif %}
   </div>
   <header class="{% if theme == 'minimal' %}sticky top-0 z-40 bg-white/70 backdrop-blur-xl backdrop-saturate-150 border-b border-black/5{% else %}bg-white border-b border-slate-200{% endif %}">
     <div class="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
       {% if theme == 'minimal' %}<a href="/" class="text-xl font-semibold tracking-tight text-[#1d1d1f]">OneBuy</a>{% else %}<a href="/" class="text-2xl tracking-tight text-slate-900"><span class="font-light">One</span><span class="font-bold">Buy</span><span class="text-indigo-600 font-bold">.</span></a>{% endif %}
+      {% if me %}
       <nav class="flex items-center gap-4 text-sm">
         <a href="/" {% if request.url.path == "/" %}aria-current="page" {% endif %}class="text-slate-600 hover:text-indigo-700">Requests</a>
         <a href="/notifications" {% if request.url.path == "/notifications" %}aria-current="page" {% endif %}class="relative text-slate-600 hover:text-indigo-700">
@@ -44,6 +50,7 @@
         <a href="/setup" {% if request.url.path == "/setup" %}aria-current="page" {% endif %}class="text-slate-600 hover:text-indigo-700 {% if flag_count is not none %}pl-2{% endif %}">Setup</a>
         <a href="/requests/new" {% if request.url.path == "/requests/new" %}aria-current="page" {% endif %}class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700">New request</a>
       </nav>
+      {% endif %}
     </div>
   </header>
   <main id="main" tabindex="-1" class="max-w-5xl mx-auto px-4 py-8 focus:outline-none">

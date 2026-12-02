@@ -27,6 +27,7 @@
 <form id="request-form" method="post" enctype="multipart/form-data"
       action="{% if edit_req %}/requests/{{ edit_req.req.id }}/resubmit{% else %}/requests{% endif %}"
       class="space-y-6">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
   <!-- 1. About the request -->
   <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">

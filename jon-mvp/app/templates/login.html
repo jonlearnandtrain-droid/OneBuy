@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Sign in · OneBuy{% endblock %}
+{% set field = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 bg-white" %}
+
+{% block content %}
+<div class="max-w-md mx-auto">
+  <h1 class="text-2xl font-semibold mb-6">Sign in</h1>
+
+  {% if error %}
+  <div role="alert" class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="/login" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ login_csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label class="block">
+      <span class="text-sm font-medium">Email</span>
+      <input type="email" name="email" value="{{ email }}" autocomplete="username" required autofocus class="{{ field }}">
+    </label>
+    <label class="block">
+      <span class="text-sm font-medium">Password</span>
+      <input type="password" name="password" autocomplete="current-password" required class="{{ field }}">
+    </label>
+    <button class="w-full px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Sign in</button>
+    <p class="text-xs text-slate-500">You stay signed in for 8 hours, or until you sign out.
+      Forgotten your password? Ask an administrator to reset it.</p>
+  </form>
+
+  {% if demo_users %}
+  {# Demo mode only (ONEBUY_DEMO=1): quick sign-in for the playback #}
+  <section class="mt-8 rounded-xl border-2 border-amber-300 bg-amber-50 p-5" aria-labelledby="demo-heading">
+    <h2 id="demo-heading" class="font-semibold text-amber-900">Demo mode: sign in as</h2>
+    <p class="text-sm text-amber-900 mb-3">One click, no password. This only appears when the app is started in demo mode.</p>
+    <div class="grid gap-2 sm:grid-cols-2">
+      {% for u in demo_users %}
+      <form method="post" action="/login/demo">
+        <input type="hidden" name="csrf_token" value="{{ login_csrf }}">
+        <input type="hidden" name="next" value="{{ next }}">
+        <button name="user_id" value="{{ u.id }}"
+                class="w-full text-left rounded-lg bg-white border border-amber-200 px-3 py-2 text-sm hover:bg-amber-100">
+          <span class="font-medium">{{ u.name }}</span>
+          <span class="block text-xs text-slate-600">{{ u.role_title }}</span>
+        </button>
+      </form>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -51,6 +51,7 @@
 
 <form method="post" action="/setup/theme"
       class="mt-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-wrap items-center justify-between gap-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div>
     <h2 class="font-semibold">Look and feel</h2>
     <p class="text-sm text-slate-500">Try a different style. It only changes this browser.</p>
@@ -66,6 +67,7 @@
 
 <form method="post" action="/setup/mode"
       class="mt-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-wrap items-center justify-between gap-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div>
     <h2 class="font-semibold">Light or dark</h2>
     <p class="text-sm text-slate-500">Automatic follows your computer's setting. Works with both styles.</p>
@@ -79,9 +81,11 @@
   </div>
 </form>
 
+{% if demo_mode %}
 <form method="post" action="/setup/sample"
       onsubmit="return confirm('Replace ALL requests with the sample set?');"
       class="mt-6 bg-white rounded-xl shadow-sm border border-indigo-200 p-6 flex flex-wrap items-center justify-between gap-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div>
     <h2 class="font-semibold">Load sample data</h2>
     <p class="text-sm text-slate-500">Replaces all requests with 11 realistic examples at different stages: waiting for approval, sent back,
@@ -93,10 +97,12 @@
 <form method="post" action="/setup/reset"
       onsubmit="return confirm('Delete ALL requests, timelines and notifications? Demo users and limits are kept.');"
       class="mt-6 bg-white rounded-xl shadow-sm border border-rose-200 p-6 flex flex-wrap items-center justify-between gap-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div>
     <h2 class="font-semibold">Reset demo data</h2>
     <p class="text-sm text-slate-500">Deletes all requests so the demo starts again at OB-0001. Demo users and limits are kept.</p>
   </div>
   <button class="px-4 py-2 rounded-lg border border-rose-300 text-rose-700 hover:bg-rose-50">Reset demo data</button>
 </form>
+{% endif %}
 {% endblock %}

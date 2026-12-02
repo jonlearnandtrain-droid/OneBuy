@@ -50,15 +50,39 @@ in `config.py`). Three tests cover it.
 - **CSV export:** cells that could run as spreadsheet formulas are escaped.
 - No `eval`, shell commands, unsafe file formats or hard-coded secrets.
 
+## Real sign-in (added after the review)
+
+"Acting as" has been replaced with a real sign-in:
+
+- **Email and password.** Passwords are hashed (PBKDF2-SHA256, 600,000 rounds,
+  a random salt each), never stored as text. At least 12 characters. A wrong
+  email and a wrong password get the same message and take the same time, so
+  nobody can find out which emails exist.
+- **Sessions on the server.** A random token in a cookie that scripts can't
+  read (HttpOnly, SameSite). Only a fingerprint (hash) of the token is stored.
+  Sessions end after 8 hours, on Sign out, or when the password changes.
+- **Every page** needs a signed-in user; you're sent back to the page you
+  wanted after signing in (only pages on this app).
+- **CSRF protection:** every form, and every htmx request, must carry a secret
+  token tied to the session, so another website can't submit forms as you.
+  The sign-in form has its own token.
+- **Demo features are off by default.** One-click "sign in as" and the Setup
+  reset and sample buttons only exist when the app is started with
+  `ONEBUY_DEMO=1`.
+
+14 tests cover this (`tests/test_login.py`).
+
 ## Before any real use (deployment blockers)
 
-1. **Real login** (ideally the company's single sign-on) with server-side
-   sessions, replacing "Acting as".
-2. **CSRF protection** on every form (a hidden token), once there is a login
-   to protect.
-3. **Restrict or remove** the Setup demo buttons.
-4. **Check third-party libraries** for known vulnerabilities (e.g. `pip-audit`),
+1. ~~Real login~~ ✅ and ~~CSRF protection~~ ✅ (above). Better still: the
+   company's **single sign-on** (e.g. Microsoft Entra), so passwords and
+   multi-factor sign-in are handled centrally.
+2. **Lock out or slow down** repeated wrong passwords, and a way for people to
+   reset their own password.
+3. ~~Restrict the Setup demo buttons~~ ✅ (demo mode only). Never run demo mode with real data.
+4. **Run over HTTPS** (the session cookie is marked Secure automatically on HTTPS).
+5. **Check third-party libraries** for known vulnerabilities (e.g. `pip-audit`),
    and move to a supported Python version (this Mac has 3.7).
-5. **Virus scanning** of uploaded files.
-6. Run `/security-review` again after these, and a proper test by the
+6. **Virus scanning** of uploaded files.
+7. Run `/security-review` again after these, and a proper test by the
    security team before going live.

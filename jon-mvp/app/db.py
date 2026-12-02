@@ -10,7 +10,19 @@ CREATE TABLE IF NOT EXISTS users (
     id              INTEGER PRIMARY KEY,
     name            TEXT NOT NULL,
     role_title      TEXT NOT NULL,
-    line_manager_id INTEGER REFERENCES users(id)
+    line_manager_id INTEGER REFERENCES users(id),
+    email           TEXT,          -- sign-in name
+    password_hash   TEXT           -- never the password itself (see auth.py)
+);
+
+-- Signed-in sessions. Only a hash of the session token is stored, so a copy
+-- of the database can't be used to sign in as someone.
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash  TEXT PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id),
+    csrf_token  TEXT NOT NULL,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at  TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS requests (
@@ -125,6 +137,12 @@ def get_conn():
     return conn
 
 
+def demo_email(name):
+    """e.g. 'Sam Senior' -> 'sam.senior@onebuy.test'."""
+    from app import config
+    return "{}@{}".format(".".join(name.lower().replace("-", "").split()), config.EMAIL_DOMAIN)
+
+
 def seed_users(conn):
     if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]:
         return  # already seeded
@@ -157,12 +175,20 @@ def init_db():
     with get_conn() as conn:
         if _is_old_schema(conn):
             conn.execute("PRAGMA foreign_keys = OFF")
-            for table in ALL_TABLES:
+            for table in ["sessions"] + ALL_TABLES:
                 conn.execute("DROP TABLE IF EXISTS {}".format(table))
             conn.execute("PRAGMA foreign_keys = ON")
             clear_uploads()
         conn.executescript(SCHEMA)
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)")]
+        for col in ("email", "password_hash"):  # databases from before logins
+            if col not in cols:
+                conn.execute("ALTER TABLE users ADD COLUMN {} TEXT".format(col))
         seed_users(conn)
+        for row in conn.execute("SELECT id, name FROM users WHERE email IS NULL").fetchall():
+            conn.execute("UPDATE users SET email = ? WHERE id = ?",
+                         (demo_email(row["name"]), row["id"]))
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (lower(email))")
 
 
 def clear_uploads():
@@ -187,7 +213,8 @@ def reset_demo_data():
 def list_users():
     with get_conn() as conn:
         return conn.execute(
-            """SELECT u.id, u.name, u.role_title, m.name AS line_manager
+            """SELECT u.id, u.name, u.role_title, u.email,
+                      u.password_hash IS NOT NULL AS has_password, m.name AS line_manager
                FROM users u LEFT JOIN users m ON m.id = u.line_manager_id
                ORDER BY u.id"""
         ).fetchall()

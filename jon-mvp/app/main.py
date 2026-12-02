@@ -3,18 +3,55 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
-from fastapi import FastAPI, Form, HTTPException, Request
+import secrets
+
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import attachments, config, db, fraud, metrics, notifier, sample_data, workflow
+from app import attachments, auth, config, db, fraud, metrics, notifier, sample_data, workflow
 
 BASE_DIR = Path(__file__).resolve().parent
 
-app = FastAPI(title="OneBuy")
+
+# ---------- sign-in guard: runs before every page and form ----------
+
+class SignInNeeded(Exception):
+    def __init__(self, next_path):
+        self.next_path = next_path
+
+
+# Pages you can open without signing in
+PUBLIC_PATHS = {"/login", "/login/demo"}
+
+
+async def guard(request: Request):
+    """Every page needs a signed-in user, and every form (POST) must carry
+    the session's CSRF token, so another website can't submit it for you."""
+    request.state.user, request.state.csrf = auth.get_session(
+        request.cookies.get(auth.SESSION_COOKIE))
+    if request.url.path in PUBLIC_PATHS:
+        return
+    if request.state.user is None:
+        raise SignInNeeded(request.url.path if request.method == "GET" else "/")
+    if request.method == "POST":
+        given = request.headers.get("x-csrf-token")
+        if not given:
+            given = (await request.form()).get("csrf_token")
+        if not auth.tokens_match(request.state.csrf, given):
+            raise HTTPException(status_code=403, detail="This form has expired. "
+                                "Please go back, refresh the page and try again.")
+
+
+app = FastAPI(title="OneBuy", dependencies=[Depends(guard)])
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
-USER_COOKIE = "onebuy_user"
+
+@app.exception_handler(SignInNeeded)
+async def sign_in_needed(request: Request, exc: SignInNeeded):
+    target = "/login" + ("?" + urlencode({"next": exc.next_path}) if exc.next_path != "/" else "")
+    return RedirectResponse(target, status_code=303)
+
 THEME_COOKIE = "onebuy_theme"  # R12: which look to use (demo setting)
 THEMES = {"modern": "Modern (navy and blue)", "minimal": "Minimal (light, Apple-inspired)"}
 MODE_COOKIE = "onebuy_mode"  # dark mode: follow the computer, or always light/dark
@@ -95,32 +132,28 @@ templates.env.globals["upload"] = {  # R7: shown next to the file box
 templates.env.filters["filesize"] = attachments.size_text
 
 
-# ---------- "who am I" (demo only: no real login) ----------
+# ---------- who am I ----------
 
 def current_user(request: Request):
-    """The demo user chosen in the 'Acting as' dropdown (default: Alex Engineer)."""
-    users = {u["id"]: u for u in db.list_users()}
-    try:
-        user_id = int(request.cookies.get(USER_COOKIE, ""))
-    except ValueError:
-        user_id = None
-    if user_id in users:
-        return users[user_id]
-    return next(u for u in users.values() if u["name"] == "Alex Engineer")
+    """The signed-in user (the guard has already made sure there is one)."""
+    return request.state.user
 
 
 def render(request: Request, template, context=None, status_code=200):
-    """Render a page, adding the user list and current user for the top bar."""
-    me = current_user(request)
-    with db.get_conn() as conn:
-        unread = conn.execute(
-            "SELECT COUNT(*) FROM notifications WHERE to_user_id = ? AND read = 0",
-            (me["id"],)).fetchone()[0]
-        flag_count = (fraud.flag_count(conn, me["id"])
-                      if fraud.can_see_flags(me) else None)  # R14: only for the alert roles
+    """Render a page, adding the signed-in user and counts for the top bar."""
+    me = getattr(request.state, "user", None)
+    unread, flag_count = 0, None
+    if me is not None:
+        with db.get_conn() as conn:
+            unread = conn.execute(
+                "SELECT COUNT(*) FROM notifications WHERE to_user_id = ? AND read = 0",
+                (me["id"],)).fetchone()[0]
+            flag_count = (fraud.flag_count(conn, me["id"])
+                          if fraud.can_see_flags(me) else None)  # R14: only for the alert roles
     theme = request.cookies.get(THEME_COOKIE)
     mode = request.cookies.get(MODE_COOKIE)
     ctx = {"request": request, "users": db.list_users(), "me": me, "unread": unread,
+           "csrf_token": getattr(request.state, "csrf", None), "demo_mode": config.DEMO_MODE,
            "theme": theme if theme in THEMES else "modern",
            "mode": mode if mode in MODES else "auto",
            "flag_count": flag_count}
@@ -142,10 +175,73 @@ def startup():
     db.init_db()
 
 
-@app.post("/act-as")
-def act_as(request: Request, user_id: int = Form(...)):
-    response = RedirectResponse(back_to(request), status_code=303)
-    response.set_cookie(USER_COOKIE, str(user_id), samesite="lax")
+# ---------- sign in and out ----------
+
+def _signed_in(request: Request, user_id, next_path):
+    """Start a session and set its cookie (a fresh token every sign-in)."""
+    auth.end_session(request.cookies.get(auth.SESSION_COOKIE))  # drop any old one
+    response = RedirectResponse(auth.safe_next(next_path), status_code=303)
+    response.set_cookie(auth.SESSION_COOKIE, auth.start_session(user_id),
+                        max_age=config.SESSION_HOURS * 3600, httponly=True,
+                        samesite="lax", secure=request.url.scheme == "https")
+    response.delete_cookie(auth.LOGIN_CSRF_COOKIE)
+    return response
+
+
+def login_page(request: Request, error="", email="", next_path="/", status_code=200):
+    token = request.cookies.get(auth.LOGIN_CSRF_COOKIE) or secrets.token_urlsafe(32)
+    response = render(request, "login.html", {
+        "error": error, "email": email, "next": auth.safe_next(next_path),
+        "login_csrf": token,
+        "demo_users": db.list_users() if config.DEMO_MODE else [],
+        "password_min": config.PASSWORD_MIN_LENGTH,
+    }, status_code=status_code)
+    response.set_cookie(auth.LOGIN_CSRF_COOKIE, token, httponly=True, samesite="strict",
+                        secure=request.url.scheme == "https")
+    return response
+
+
+@app.get("/login")
+def login_form(request: Request, next: str = "/", switch: str = ""):
+    if request.state.user is not None and not switch:
+        return RedirectResponse(auth.safe_next(next), status_code=303)
+    return login_page(request, next_path=next)
+
+
+def _check_login_csrf(request: Request, given):
+    if not auth.tokens_match(request.cookies.get(auth.LOGIN_CSRF_COOKIE), given):
+        raise HTTPException(status_code=403, detail="This sign-in form has expired. "
+                            "Please go back, refresh the page and try again.")
+
+
+@app.post("/login")
+def login(request: Request, email: str = Form(""), password: str = Form(""),
+          next: str = Form("/"), csrf_token: str = Form("")):
+    _check_login_csrf(request, csrf_token)
+    user_id = auth.authenticate(email, password)
+    if user_id is None:
+        return login_page(request, "That email and password don't match. Please try again.",
+                          email, next, status_code=401)
+    return _signed_in(request, user_id, next)
+
+
+@app.post("/login/demo")
+def demo_login(request: Request, user_id: int = Form(...), next: str = Form("/"),
+               csrf_token: str = Form("")):
+    """Demo mode only: one-click sign in as any demo user (for the playback)."""
+    if not config.DEMO_MODE:
+        raise HTTPException(status_code=404)
+    _check_login_csrf(request, csrf_token)
+    if user_id not in {u["id"] for u in db.list_users()}:
+        raise HTTPException(status_code=404)
+    return _signed_in(request, user_id, next)
+
+
+@app.post("/logout")
+def logout(request: Request):
+    auth.end_session(request.cookies.get(auth.SESSION_COOKIE))
+    response = RedirectResponse("/login", status_code=303)
+    response.delete_cookie(auth.SESSION_COOKIE)
     return response
 
 
@@ -476,19 +572,21 @@ def set_mode(request: Request, mode: str = Form(...)):
 @app.post("/setup/reset")
 def reset_demo(request: Request):
     """Demo only: wipe all requests so the demo starts from a clean slate."""
+    if not config.DEMO_MODE:
+        raise HTTPException(status_code=404)
     db.reset_demo_data()
     notifier.LOG_PATH.write_text("", encoding="utf-8")
     response = RedirectResponse("/", status_code=303)
-    response.delete_cookie(USER_COOKIE)  # back to Alex Engineer
     return response
 
 
 @app.post("/setup/sample")
 def load_sample(request: Request):
     """Demo only: replace all requests with a realistic sample set."""
+    if not config.DEMO_MODE:
+        raise HTTPException(status_code=404)
     sample_data.load_sample_data()
     response = RedirectResponse("/", status_code=303)
-    response.delete_cookie(USER_COOKIE)  # back to Alex Engineer
     return response
 
 

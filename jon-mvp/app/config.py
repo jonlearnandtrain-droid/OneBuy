@@ -56,3 +56,16 @@ OTHER_ROLES = ["Engineer", "Procurement", "Goods-in"]
 
 def pounds_to_pence(pounds):
     return None if pounds is None else int(round(pounds * 100))
+
+
+# ---------- sign-in (real logins) ----------
+import os as _os
+
+# Demo mode adds one-click "sign in as" buttons and the Setup reset/sample
+# buttons. Off unless the app is started with ONEBUY_DEMO=1, so a real
+# deployment can't use them by accident.
+DEMO_MODE = _os.environ.get("ONEBUY_DEMO") == "1"
+
+SESSION_HOURS = 8           # how long you stay signed in
+PASSWORD_MIN_LENGTH = 12
+EMAIL_DOMAIN = "onebuy.test"  # demo users' emails: first.last@onebuy.test
