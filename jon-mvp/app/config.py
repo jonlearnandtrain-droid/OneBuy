@@ -72,7 +72,8 @@ import os as _os
 # deployment can't use them by accident.
 DEMO_MODE = _os.environ.get("ONEBUY_DEMO") == "1"
 
-SESSION_HOURS = 8           # how long you stay signed in
+SESSION_HOURS = 8           # you always sign in again after this long
+IDLE_MINUTES = 30           # ...or sooner, after this long with no activity
 PASSWORD_MIN_LENGTH = 12
 LOCKOUT_ATTEMPTS = 5        # wrong passwords in a row for one email...
 LOCKOUT_MINUTES = 15        # ...pause sign-in for that email for this long

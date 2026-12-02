@@ -60,7 +60,9 @@ in `config.py`). Three tests cover it.
   nobody can find out which emails exist.
 - **Sessions on the server.** A random token in a cookie that scripts can't
   read (HttpOnly, SameSite). Only a fingerprint (hash) of the token is stored.
-  Sessions end after 8 hours, on Sign out, or when the password changes.
+  Sessions end after 30 minutes without activity, after 8 hours whatever
+  happens, on Sign out, or when the password changes. Inactivity sign-outs
+  are recorded in the security log.
 - **Every page** needs a signed-in user; you're sent back to the page you
   wanted after signing in (only pages on this app).
 - **CSRF protection:** every form, and every htmx request, must carry a secret

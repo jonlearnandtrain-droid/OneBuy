@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     user_id     INTEGER NOT NULL REFERENCES users(id),
     csrf_token  TEXT NOT NULL,
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    expires_at  TEXT NOT NULL
+    expires_at  TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL DEFAULT (datetime('now'))  -- for the inactivity timeout
 );
 
 CREATE TABLE IF NOT EXISTS login_failures (
@@ -190,6 +191,11 @@ def init_db():
         for col in ("email", "password_hash"):  # databases from before logins
             if col not in cols:
                 conn.execute("ALTER TABLE users ADD COLUMN {} TEXT".format(col))
+        session_cols = [r["name"] for r in conn.execute("PRAGMA table_info(sessions)")]
+        if "last_seen_at" not in session_cols:  # databases from before the inactivity timeout
+            conn.execute("DELETE FROM sessions")  # everyone signs in again once
+            conn.execute("ALTER TABLE sessions ADD COLUMN last_seen_at TEXT NOT NULL "
+                         "DEFAULT '2000-01-01 00:00:00'")
         seed_users(conn)
         for row in conn.execute("SELECT id, name FROM users WHERE email IS NULL").fetchall():
             conn.execute("UPDATE users SET email = ? WHERE id = ?",

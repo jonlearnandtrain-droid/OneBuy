@@ -136,23 +136,47 @@ def start_session(user_id):
     with db.get_conn() as conn:
         conn.execute("DELETE FROM sessions WHERE expires_at < ?", (_now(),))  # tidy up
         conn.execute(
-            "INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at) VALUES (?, ?, ?, ?)",
-            (_hash_token(token), user_id, secrets.token_urlsafe(32), expires))
+            "INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at, last_seen_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (_hash_token(token), user_id, secrets.token_urlsafe(32), expires, _now()))
     return token
 
 
-def get_session(token):
-    """(user, csrf token) for a valid, unexpired session token, or (None, None)."""
+IDLE = "idle"  # why a session ended: no activity for IDLE_MINUTES
+
+
+def check_session(token):
+    """(user, csrf token, None) for a valid session, or (None, None, reason).
+
+    A session ends 8 hours after sign-in (SESSION_HOURS), or sooner after
+    IDLE_MINUTES with no activity. Every page or form counts as activity and
+    restarts the inactivity clock. reason is IDLE (with the user who was
+    signed out, so it can be logged) or None.
+    """
     if not token:
-        return None, None
+        return None, None, None
+    now = datetime.utcnow()
     with db.get_conn() as conn:
         row = conn.execute(
-            """SELECT {}, s.csrf_token FROM sessions s JOIN users u ON u.id = s.user_id
+            """SELECT {}, s.csrf_token, s.last_seen_at FROM sessions s
+               JOIN users u ON u.id = s.user_id
                WHERE s.token_hash = ? AND s.expires_at > ?""".format(_USER_COLUMNS),
             (_hash_token(token), _now())).fetchone()
-    if row is None:
-        return None, None
-    return row, row["csrf_token"]
+        if row is None:
+            return None, None, None
+        idle_since = now - timedelta(minutes=config.IDLE_MINUTES)
+        if row["last_seen_at"] <= idle_since.strftime("%Y-%m-%d %H:%M:%S"):
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_hash_token(token),))
+            return row, None, IDLE
+        conn.execute("UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?",
+                     (now.strftime("%Y-%m-%d %H:%M:%S"), _hash_token(token)))
+    return row, row["csrf_token"], None
+
+
+def get_session(token):
+    """(user, csrf token) for a valid, active session token, or (None, None)."""
+    user, csrf, reason = check_session(token)
+    return (None, None) if reason else (user, csrf)
 
 
 def end_session(token):

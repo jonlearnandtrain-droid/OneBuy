@@ -39,6 +39,8 @@ cd ~/OneBuy/jon-mvp
 
 It asks for the password twice (at least 12 characters). Passwords are stored
 hashed, never as plain text. Changing a password signs that person out everywhere.
+You're signed out after 30 minutes without activity (`IDLE_MINUTES` in
+`app/config.py`), and always after 8 hours.
 
 ### Demo mode (for playbacks)
 
@@ -110,6 +112,7 @@ All limits are in [`app/config.py`](app/config.py).
 | `tests/test_login.py` | 14 tests for signing in, sessions and form protection |
 | `tests/test_access.py` | 8 tests for who can see which requests |
 | `tests/test_ncsc.py` | 9 tests for the NCSC review quick wins |
+| `tests/test_idle.py` | 7 tests for signing out after 30 minutes without activity |
 | `ACCESSIBILITY.md` | What was checked for accessibility, what was fixed and what's left |
 | `NCSC-REVIEW.md` | The app checked against the NCSC Secure design principles, with a prioritised fix list |
 | `SECURITY.md` | Security review results, the fix, and what must happen before real use |

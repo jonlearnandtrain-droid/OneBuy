@@ -6,6 +6,11 @@
 <div class="max-w-md mx-auto">
   <h1 class="text-2xl font-semibold mb-6">Sign in</h1>
 
+  {% if idle_minutes %}
+  <div role="status" class="mb-4 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 px-4 py-3 text-sm">
+    You were signed out after {{ idle_minutes }} minutes without any activity, to keep your account safe.
+    Sign in again to carry on where you left off.</div>
+  {% endif %}
   {% if error %}
   <div role="alert" class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
   {% endif %}
@@ -22,7 +27,7 @@
       <input type="password" name="password" autocomplete="current-password" required class="{{ field }}">
     </label>
     <button class="w-full px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Sign in</button>
-    <p class="text-xs text-slate-500">You stay signed in for 8 hours, or until you sign out.
+    <p class="text-xs text-slate-500">You stay signed in for up to 8 hours, until you sign out, or until {{ idle_setting }} minutes pass without any activity.
       Forgotten your password? Ask an administrator to reset it.</p>
   </form>
 

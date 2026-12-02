@@ -1,7 +1,7 @@
 """OneBuy web app: the pages and buttons live here."""
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 
 import secrets
 
@@ -18,8 +18,9 @@ BASE_DIR = Path(__file__).resolve().parent
 # ---------- sign-in guard: runs before every page and form ----------
 
 class SignInNeeded(Exception):
-    def __init__(self, next_path):
+    def __init__(self, next_path, idle=False):
         self.next_path = next_path
+        self.idle = idle  # signed out after IDLE_MINUTES with no activity
 
 
 # Pages you can open without signing in
@@ -29,12 +30,16 @@ PUBLIC_PATHS = {"/login", "/login/demo"}
 async def guard(request: Request):
     """Every page needs a signed-in user, and every form (POST) must carry
     the session's CSRF token, so another website can't submit it for you."""
-    request.state.user, request.state.csrf = auth.get_session(
-        request.cookies.get(auth.SESSION_COOKIE))
+    user, csrf, reason = auth.check_session(request.cookies.get(auth.SESSION_COOKIE))
+    if reason == auth.IDLE:
+        audit.log(audit.SIGNED_OUT_IDLE, request, user, minutes=config.IDLE_MINUTES)
+        user = None
+    request.state.user, request.state.csrf = user, csrf
     if request.url.path in PUBLIC_PATHS:
         return
     if request.state.user is None:
-        raise SignInNeeded(request.url.path if request.method == "GET" else "/")
+        raise SignInNeeded(request.url.path if request.method == "GET" else "/",
+                           idle=reason == auth.IDLE)
     if request.method == "POST":
         given = request.headers.get("x-csrf-token")
         if not given:
@@ -107,8 +112,23 @@ app.add_middleware(SecurityHeaders)
 
 @app.exception_handler(SignInNeeded)
 async def sign_in_needed(request: Request, exc: SignInNeeded):
-    target = "/login" + ("?" + urlencode({"next": exc.next_path}) if exc.next_path != "/" else "")
-    return RedirectResponse(target, status_code=303)
+    query = {}
+    next_path = exc.next_path
+    if request.headers.get("hx-request") and request.headers.get("hx-current-url"):
+        # A live update: come back to the page it was on (only pages on this app)
+        current = urlsplit(request.headers["hx-current-url"])
+        next_path = auth.safe_next(current.path + ("?" + current.query if current.query else ""))
+    if next_path != "/":
+        query["next"] = next_path
+    if exc.idle:
+        query["idle"] = "1"
+    target = "/login" + ("?" + urlencode(query) if query else "")
+    if request.headers.get("hx-request"):
+        # A live update (htmx): load the whole sign-in page, not just a panel
+        return Response(status_code=200, headers={"HX-Redirect": target})
+    response = RedirectResponse(target, status_code=303)
+    response.delete_cookie(auth.SESSION_COOKIE)
+    return response
 
 THEME_COOKIE = "onebuy_theme"  # R12: which look to use (demo setting)
 THEMES = {"modern": "Modern (navy and blue)", "minimal": "Minimal (light, Apple-inspired)"}
@@ -247,13 +267,16 @@ def _signed_in(request: Request, user_id, next_path):
     return response
 
 
-def login_page(request: Request, error="", email="", next_path="/", status_code=200):
+def login_page(request: Request, error="", email="", next_path="/", status_code=200,
+               idle=False):
     token = request.cookies.get(auth.LOGIN_CSRF_COOKIE) or secrets.token_urlsafe(32)
     response = render(request, "login.html", {
         "error": error, "email": email, "next": auth.safe_next(next_path),
         "login_csrf": token,
         "demo_users": db.list_users() if config.DEMO_MODE else [],
         "password_min": config.PASSWORD_MIN_LENGTH,
+        "idle_minutes": config.IDLE_MINUTES if idle and not error else None,
+        "idle_setting": config.IDLE_MINUTES,
     }, status_code=status_code)
     response.set_cookie(auth.LOGIN_CSRF_COOKIE, token, httponly=True, samesite="strict",
                         secure=request.url.scheme == "https")
@@ -261,10 +284,10 @@ def login_page(request: Request, error="", email="", next_path="/", status_code=
 
 
 @app.get("/login")
-def login_form(request: Request, next: str = "/", switch: str = ""):
+def login_form(request: Request, next: str = "/", switch: str = "", idle: str = ""):
     if request.state.user is not None and not switch:
         return RedirectResponse(auth.safe_next(next), status_code=303)
-    return login_page(request, next_path=next)
+    return login_page(request, next_path=next, idle=bool(idle))
 
 
 def _check_login_csrf(request: Request, given):
