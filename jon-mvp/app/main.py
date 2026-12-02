@@ -135,7 +135,7 @@ def _edit_context(req, approvals):
     """What the edit form needs: the request, why it came back, and its files."""
     return {"req": req,
             "returned": next((a for a in approvals if a["decision"] == "returned"), None),
-            "attachments": attachments.list_for(req["id"])}
+            "attachments": attachments.list_quotes(req["id"])}
 
 
 async def files_from_form(form, field="quotes"):
@@ -228,6 +228,7 @@ def request_detail(request: Request, request_id: int, error: str = ""):
     return render(request, "request.html", {
         "lines": workflow.get_lines(request_id),
         "attachments": attachments.list_for(request_id),
+        "kind_labels": attachments.KIND_LABELS,
         "action": action,
         "can_act": workflow.can_do(action, req, current_user(request)),
         "req": req,
@@ -251,13 +252,14 @@ def decide(request: Request, request_id: int,
 
 
 @app.post("/requests/{request_id}/advance")
-def advance(request: Request, request_id: int,
-            note: str = Form(""), po_number: str = Form(""),
-            supplier_name: str = Form(""), expected_delivery: str = Form("")):
+async def advance(request: Request, request_id: int):
+    form = await request.form()
     url = "/requests/{}".format(request_id)
     try:
-        workflow.advance(request_id, current_user(request)["id"], note,
-                         po_number, supplier_name, expected_delivery)
+        workflow.advance(request_id, current_user(request)["id"], form.get("note", ""),
+                         form.get("po_number", ""), form.get("supplier_name", ""),
+                         form.get("expected_delivery", ""),
+                         await files_from_form(form, "files"))
     except workflow.WorkflowError as e:
         return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
     return RedirectResponse(url, status_code=303)

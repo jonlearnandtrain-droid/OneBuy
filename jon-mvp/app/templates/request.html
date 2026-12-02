@@ -60,7 +60,7 @@
 
 {% if action %}
   {% if can_act %}
-  <form method="post" action="/requests/{{ req.id }}/advance"
+  <form method="post" action="/requests/{{ req.id }}/advance" enctype="multipart/form-data"
         class="mb-6 rounded-xl border-2 border-sky-300 bg-sky-50 p-5">
     <h2 class="font-semibold text-sky-900">Your action needed</h2>
     {% if action.needs_po %}
@@ -81,6 +81,14 @@
                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
       </label>
     </div>
+    {% endif %}
+    {% if action.file_kind %}
+    <label class="block mt-3 text-sm">
+      <span class="font-medium">{{ action.file_label }}{% if action.file_required %} *{% else %} <span class="font-normal text-slate-500">(optional)</span>{% endif %}</span>
+      <span class="block text-xs text-slate-500">{{ upload.types }}, up to {{ upload.max_mb }} MB each.</span>
+      <input type="file" name="files" multiple accept="{{ upload.accept }}" {% if action.file_required %}required{% endif %}
+             class="mt-1 block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-sky-700 hover:file:bg-sky-100">
+    </label>
     {% endif %}
     <input name="note" placeholder="Note (optional)"
            class="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
@@ -162,20 +170,23 @@
     </div>
   </section>
 
-  <!-- R7: attached supplier quotes -->
+  <!-- R7/R8: attached files (quotes, receipts, delivery notes) -->
   <section class="md:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-    <h2 class="font-semibold mb-4">Supplier quote ({{ attachments | length }})</h2>
+    <h2 class="font-semibold mb-4">Files ({{ attachments | length }})</h2>
     {% if attachments %}
     <ul class="divide-y divide-slate-100 text-sm">
       {% for a in attachments %}
       <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
-        <a href="/attachments/{{ a.id }}" class="text-indigo-700 hover:underline font-medium break-all">📎&#xFE0E; {{ a.original_name }}</a>
+        <span class="flex items-center gap-2 min-w-0">
+          <span class="shrink-0 rounded px-2 py-0.5 text-xs {% if a.kind == 'quote' %}bg-indigo-50 text-indigo-700{% elif a.kind == 'receipt' %}bg-emerald-50 text-emerald-700{% else %}bg-sky-50 text-sky-700{% endif %}">{{ kind_labels[a.kind] }}</span>
+          <a href="/attachments/{{ a.id }}" class="text-indigo-700 hover:underline font-medium break-all">📎&#xFE0E; {{ a.original_name }}</a>
+        </span>
         <span class="text-slate-500">{{ a.size_bytes | filesize }} · added by {{ a.uploaded_by_name }}, {{ a.uploaded_at[:16] }}</span>
       </li>
       {% endfor %}
     </ul>
     {% else %}
-    <p class="text-sm text-slate-500">No quote attached.</p>
+    <p class="text-sm text-slate-500">No files attached.</p>
     {% endif %}
   </section>
 

@@ -28,7 +28,7 @@ Priorities marked *(suggested)* are Claude's suggestions for Jon to confirm.
 | R5 | Move the cost centre field | ✅ Done | S |
 | R6 | Charge to several cost centres | Should *(suggested)* | M–L ⚠️ |
 | R7 | Attach the supplier quote | ✅ Done | M |
-| R8 | Attach a receipt / proof of delivery | Could *(suggested)* | S (after R7) |
+| R8 | Attach a receipt / proof of delivery | ✅ Done | S (after R7) |
 | R9 | PO number field for procurement | ✅ Done | S |
 | R10 | Show prices ex VAT, VAT and total | ✅ Done | M ⚠️ |
 | R11 | Auto-fill lines from a quote (AI) | ⏸️ On hold: needs paid API access | XL |
@@ -236,14 +236,14 @@ proof of delivery when it arrives, so that there's evidence for finance and
 audit.
 
 **Acceptance criteria**
-- [ ] The "Mark as bought and received" step (under £1,000) asks for a
+- [x] The "Mark as bought and received" step (under £1,000) asks for a
       receipt.
-- [ ] The "Confirm I've received it" step allows a delivery note to be
+- [x] The "Confirm I've received it" step allows a delivery note to be
       attached.
-- [ ] Attachments show on the request page with who added them and when.
+- [x] Attachments show on the request page with who added them and when.
 
 **Questions**
-- Is the receipt **required** for self-purchases? *Suggested: yes.*
+- Is the receipt **required** for self-purchases? *Built as required (suggested), to be confirmed.*
 
 **Priority:** Could *(suggested)* · **Size:** S (re-uses R7)
 
@@ -465,3 +465,4 @@ session gets summarised.
 | 2 Dec, afternoon | **Threshold decision (Jon):** the £1,000 self-purchase threshold also uses the total **including VAT**. |
 | 2 Dec, afternoon | **Built R7 (attach supplier quote).** Optional; PDF, PNG, JPG, Word or Excel; up to 10 MB each and 5 per request (in `config.py`). The file's contents are checked, not just its name; files are stored under random names in `uploads/` (ignored by Git) and always downloaded, never opened as a web page. Quotes can be added or removed when editing a sent-back request. Two samples have a quote. Still to do for secure-by-design: virus scanning. 54 tests passing. |
 | 2 Dec, afternoon | **R11 paused (Jon).** Buildable, but needs paid Claude API access (Pro subscription doesn't cover the API; about 1–3p per quote) and data approval for real quotes. Moved the regroup to 15:30. |
+| 2 Dec, afternoon | **Built R8 (receipts and delivery notes).** A receipt is required to mark a self-purchase as bought; a delivery note is optional when confirming delivery. Same file checks as R7; up to 5 files of each kind. The request page now lists all files with a label (quote, receipt, delivery note), who added them and when. Delivered sample OB-0003 has a delivery note. 61 tests passing. |

@@ -348,9 +348,9 @@ def resubmit(request_id, user_id, header, lines, files=None, remove_ids=()):
             raise WorkflowError("Only the person who raised this request can edit it")
         if req["status"] != RETURNED:
             raise WorkflowError("This request can only be edited after it's been sent back")
-        keep = attachments.count_for(conn, request_id) - len(
+        keep = attachments.count_for(conn, request_id, "quote") - len(
             [i for i in remove_ids if conn.execute(
-                "SELECT 1 FROM attachments WHERE id = ? AND request_id = ?",
+                "SELECT 1 FROM attachments WHERE id = ? AND request_id = ? AND kind = 'quote'",
                 (i, request_id)).fetchone()])
         quotes = _check_quotes(files, keep)
 
@@ -513,17 +513,28 @@ FULFILMENT = {
 }
 
 
+# R8: steps where a file can be attached: status -> (kind, required)
+FULFILMENT_FILES = {
+    APPROVED_SELF_PURCHASE: ("receipt", True),
+    RECEIVED_AT_OFFICE: ("delivery_note", False),
+}
+
+
 def next_action(req):
     """The fulfilment step a request is waiting for, or None.
 
-    Returns a dict: actor, label, next_status, needs_po.
+    Returns a dict: actor, label, next_status, needs_po, file_kind,
+    file_label, file_required.
     """
     step = FULFILMENT.get(req["status"])
     if step is None:
         return None
     actor, label, next_status, needs_po = step
+    file_kind, file_required = FULFILMENT_FILES.get(req["status"], (None, False))
     return {"actor": actor, "label": label, "next_status": next_status,
-            "needs_po": needs_po}
+            "needs_po": needs_po, "file_kind": file_kind,
+            "file_label": attachments.KIND_LABELS.get(file_kind),
+            "file_required": file_required}
 
 
 def can_do(action, req, user):
@@ -548,11 +559,14 @@ def _check_date(text):
 
 
 def advance(request_id, user_id, note="", po_number="", supplier_name="",
-            expected_delivery=""):
+            expected_delivery="", files=None):
     """Move a request on to its next fulfilment status.
 
     When procurement marks it ordered, the PO number is required (R9);
     supplier name and expected delivery date are optional.
+    When the requester marks a self-purchase as bought, a receipt is
+    required; when they confirm delivery, a delivery note is optional (R8).
+    files: list of (filename, bytes).
     """
     note = _clean(note)
     po_number = _clean(po_number)
@@ -572,6 +586,15 @@ def advance(request_id, user_id, note="", po_number="", supplier_name="",
             raise WorkflowError("There's nothing to do on this request right now")
         if not can_do(action, req, user):
             raise WorkflowError("It's not your turn to update this request")
+        uploads = []
+        if action["file_kind"]:
+            try:
+                uploads = attachments.check_files(
+                    files or [], attachments.count_for(conn, request_id, action["file_kind"]))
+            except attachments.AttachmentError as e:
+                raise WorkflowError(str(e))
+            if action["file_required"] and not uploads:
+                raise WorkflowError("Please attach the {}".format(action["file_label"].lower()))
         if action["needs_po"]:
             if not po_number:
                 raise WorkflowError("Please enter the PO number")
@@ -586,6 +609,8 @@ def advance(request_id, user_id, note="", po_number="", supplier_name="",
             if expected_delivery:
                 details.append("expected " + expected_delivery)
             note = (", ".join(details) + ". " + note).strip()
+        if uploads:
+            attachments.save(conn, request_id, user_id, action["file_kind"], uploads)
         conn.execute("UPDATE requests SET status = ? WHERE id = ?",
                      (action["next_status"], request_id))
         conn.execute(

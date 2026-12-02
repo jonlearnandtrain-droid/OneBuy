@@ -167,7 +167,7 @@ class DecisionTests(unittest.TestCase):
         workflow.decide(rid, self.users["Sian Finance"], "approved")
         with self.assertRaises(workflow.WorkflowError):  # procurement can't act
             workflow.advance(rid, self.users["Priya Procurement"], po_number="X")
-        workflow.advance(rid, self.users["Alex Engineer"])
+        workflow.advance(rid, self.users["Alex Engineer"], files=[("receipt.pdf", b"%PDF-1.4")])
         self.assertEqual(self.status(rid), workflow.BOUGHT)
 
     def test_wrong_person_cannot_mark_received(self):
@@ -490,6 +490,78 @@ class DecisionTests(unittest.TestCase):
         self.raise_request(500, files=[("q.pdf", self.PDF)])
         db.reset_demo_data()
         self.assertEqual(self.stored_files(), [])
+
+    # ----- R8: receipts and delivery notes -----
+
+    def self_purchase_ready(self):
+        rid = self.raise_request(375, 2)
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        workflow.decide(rid, self.users["Sian Finance"], "approved")
+        return rid
+
+    def test_self_purchase_needs_a_receipt(self):
+        rid = self.self_purchase_ready()
+        action = workflow.next_action(workflow.get_request(rid)[0])
+        self.assertEqual((action["file_kind"], action["file_required"]), ("receipt", True))
+        with self.assertRaises(workflow.WorkflowError) as e:
+            workflow.advance(rid, self.users["Alex Engineer"])
+        self.assertIn("attach the receipt", str(e.exception))
+        self.assertEqual(self.status(rid), workflow.APPROVED_SELF_PURCHASE)
+
+    def test_receipt_is_saved_with_who_added_it(self):
+        rid = self.self_purchase_ready()
+        workflow.advance(rid, self.users["Alex Engineer"],
+                         files=[("Screwfix receipt.jpg", b"\xff\xd8\xff...")])
+        [att] = attachments.list_for(rid)
+        self.assertEqual((att["kind"], att["original_name"], att["uploaded_by_name"]),
+                         ("receipt", "Screwfix receipt.jpg", "Alex Engineer"))
+        actions = [e["action"] for e in workflow.get_request(rid)[2]]
+        self.assertEqual(actions[-2:], ["Receipt attached", workflow.BOUGHT])
+
+    def test_bad_receipt_file_is_rejected(self):
+        rid = self.self_purchase_ready()
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.advance(rid, self.users["Alex Engineer"], files=[("receipt.pdf", b"MZ")])
+        self.assertEqual(self.status(rid), workflow.APPROVED_SELF_PURCHASE)
+        self.assertEqual(self.stored_files(), [])
+
+    def received_at_office(self):
+        rid = self.raise_request(5_000)
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        workflow.decide(rid, self.users["Sian Finance"], "approved")
+        workflow.advance(rid, self.users["Priya Procurement"], po_number="PO-1")
+        workflow.advance(rid, self.users["Gus Goods-in"])
+        return rid
+
+    def test_delivery_note_is_optional(self):
+        rid = self.received_at_office()
+        action = workflow.next_action(workflow.get_request(rid)[0])
+        self.assertEqual((action["file_kind"], action["file_required"]),
+                         ("delivery_note", False))
+        workflow.advance(rid, self.users["Alex Engineer"])
+        self.assertEqual(self.status(rid), workflow.DELIVERED)
+
+    def test_delivery_note_can_be_attached(self):
+        rid = self.received_at_office()
+        workflow.advance(rid, self.users["Alex Engineer"],
+                         files=[("delivery note.pdf", self.PDF)])
+        self.assertEqual([a["kind"] for a in attachments.list_for(rid)], ["delivery_note"])
+
+    def test_files_ignored_on_steps_without_attachments(self):
+        rid = self.raise_request(5_000)
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        workflow.decide(rid, self.users["Sian Finance"], "approved")
+        workflow.advance(rid, self.users["Priya Procurement"], po_number="PO-1",
+                         files=[("x.pdf", self.PDF)])
+        self.assertEqual(attachments.list_for(rid), [])
+
+    def test_quote_limit_does_not_block_receipt(self):
+        rid = self.raise_request(375, 2, files=[("q{}.pdf".format(i), self.PDF)
+                                                 for i in range(config.MAX_ATTACHMENTS)])
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        workflow.decide(rid, self.users["Sian Finance"], "approved")
+        workflow.advance(rid, self.users["Alex Engineer"], files=[("r.pdf", self.PDF)])
+        self.assertEqual(self.status(rid), workflow.BOUGHT)
 
     # ----- sample data -----
 

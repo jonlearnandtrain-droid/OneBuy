@@ -32,9 +32,9 @@ FINANCE_LIMITS = [
     ("Deputy Director (Finance)", None),
 ]
 
-# R7: attached files (supplier quotes).
+# R7/R8: attached files (supplier quotes, receipts, delivery notes).
 MAX_ATTACHMENT_MB = 10   # per file
-MAX_ATTACHMENTS = 5      # per request
+MAX_ATTACHMENTS = 5      # per request, of each kind (quotes, receipts...)
 
 # Types of line on a purchase request.
 LINE_TYPES = ["Hardware", "Software", "Services", "Consumables", "Other"]

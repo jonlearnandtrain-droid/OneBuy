@@ -12,9 +12,10 @@ def _line(line_type, item, price, qty=1, sku="", description=""):
             "quantity": str(qty)}
 
 
-def _quote_pdf(supplier, lines):
-    """A tiny one-page PDF quote, so the samples have something to download (R7)."""
-    text = [supplier, "QUOTATION (prices ex VAT)", ""]
+def _quote_pdf(supplier, lines, heading="QUOTATION (prices ex VAT)"):
+    """A tiny one-page PDF (quote or delivery note), so the samples have
+    something to download (R7/R8)."""
+    text = [supplier, heading, ""]
     for l in lines:
         text.append("{} x {} @ GBP {:,.2f}".format(
             l["quantity"], l["item_name"], float(l["unit_price"])))
@@ -48,6 +49,12 @@ def _quote_pdf(supplier, lines):
 QUOTES = {
     "Server room refresh": ("Quote Q-2291 Acme Servers.pdf", "Acme Servers Ltd"),
     "Core network switches": ("Acme Networks quote 48101.pdf", "Acme Networks Ltd"),
+}
+
+
+# Delivered samples that come with a delivery note: title -> (file name, supplier)
+DELIVERY_NOTES = {
+    "Core network switches": ("Delivery note DN-77120.pdf", "Acme Networks Ltd"),
 }
 
 
@@ -141,6 +148,10 @@ def load_sample_data():
             elif kind == "order":
                 workflow.advance(rid, who, po_number=step[2], supplier_name=step[3],
                                  expected_delivery=step[4])
+            elif kind == "deliver" and title in DELIVERY_NOTES:
+                filename, supplier = DELIVERY_NOTES[title]
+                workflow.advance(rid, who, files=[
+                    (filename, _quote_pdf(supplier, lines, "DELIVERY NOTE"))])
             else:  # receive, deliver, bought
                 workflow.advance(rid, who)
     return len(SAMPLES)

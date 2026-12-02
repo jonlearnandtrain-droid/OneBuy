@@ -1,4 +1,4 @@
-"""R7: files attached to a request (supplier quotes; later receipts for R8).
+"""R7/R8: files attached to a request (supplier quotes, receipts, delivery notes).
 
 How files are kept safe:
 - Only some file types are allowed, and the start of each file is checked to
@@ -32,7 +32,11 @@ ALLOWED = {
 }
 ALLOWED_TEXT = "PDF, PNG, JPG, Word or Excel"
 
-KIND_LABELS = {"quote": "Supplier quote"}
+KIND_LABELS = {
+    "quote": "Supplier quote",        # R7: added by the requester when raising
+    "receipt": "Receipt",             # R8: required when buying it yourself
+    "delivery_note": "Delivery note", # R8: optional when confirming delivery
+}
 
 
 class AttachmentError(Exception):
@@ -78,7 +82,7 @@ def check_files(files, existing_count=0):
                 "'{}' doesn't look like a real {} file.".format(name, ext[1:].upper()))
         checked.append((name, ext, data))
     if existing_count + len(checked) > config.MAX_ATTACHMENTS:
-        raise AttachmentError("A request can have up to {} files attached.".format(
+        raise AttachmentError("You can attach up to {} files of each kind.".format(
             config.MAX_ATTACHMENTS))
     return checked
 
@@ -118,9 +122,9 @@ def remove(conn, request_id, user_id, attachment_ids):
             pass
 
 
-def count_for(conn, request_id):
-    return conn.execute("SELECT COUNT(*) FROM attachments WHERE request_id = ?",
-                        (request_id,)).fetchone()[0]
+def count_for(conn, request_id, kind):
+    return conn.execute("SELECT COUNT(*) FROM attachments WHERE request_id = ? AND kind = ?",
+                        (request_id, kind)).fetchone()[0]
 
 
 def list_for(request_id):
@@ -129,6 +133,10 @@ def list_for(request_id):
             """SELECT a.*, u.name AS uploaded_by_name FROM attachments a
                JOIN users u ON u.id = a.uploaded_by
                WHERE a.request_id = ? ORDER BY a.id""", (request_id,)).fetchall()
+
+
+def list_quotes(request_id):
+    return [a for a in list_for(request_id) if a["kind"] == "quote"]
 
 
 def get(attachment_id):
