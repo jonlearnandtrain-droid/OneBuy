@@ -5,7 +5,7 @@
 import getpass
 import sys
 
-from app import auth, db
+from app import audit, auth, db
 
 
 def main():
@@ -23,6 +23,7 @@ def main():
     except auth.AuthError as e:
         print(e)
         sys.exit(1)
+    audit.log(audit.PASSWORD_SET, email=email.strip().lower(), by="command line")
     print("Password set for {}. Any sessions they had are signed out.".format(email))
 
 

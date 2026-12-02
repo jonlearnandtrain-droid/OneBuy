@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app import auth, config, db, notifier, workflow
+from app import audit, auth, config, db, notifier, workflow
 from tests.test_login import call
 
 PDF = b"%PDF-1.4\n% test quote\n%%EOF\n"
@@ -34,6 +34,8 @@ class AccessTests(unittest.TestCase):
 
     def tearDown(self):
         config.DEMO_MODE = self.original_demo
+        if audit.log_path().exists():
+            audit.log_path().unlink()
         db.DB_PATH = self.original_path
         if notifier.LOG_PATH.exists():
             notifier.LOG_PATH.unlink()

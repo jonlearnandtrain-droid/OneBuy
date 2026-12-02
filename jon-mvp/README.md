@@ -94,6 +94,8 @@ All limits are in [`app/config.py`](app/config.py).
 | File | What it does |
 |---|---|
 | `app/main.py` | Web pages and buttons, and the sign-in guard on every page |
+| `app/audit.py` | Security event log (`onebuy-security.log`): sign-ins, failures, blocked views |
+| `app/static/` | Tailwind, htmx and the Inter font, served by the app (see `VENDORED.md`) |
 | `app/auth.py` | Passwords (hashed), sign-in sessions and form (CSRF) protection |
 | `app/set_password.py` | Command to set someone's password |
 | `app/workflow.py` | The rules: approval route, approve/reject, ordering, CSV |
@@ -107,6 +109,7 @@ All limits are in [`app/config.py`](app/config.py).
 | `tests/test_workflow.py` | 107 tests for the rules |
 | `tests/test_login.py` | 14 tests for signing in, sessions and form protection |
 | `tests/test_access.py` | 8 tests for who can see which requests |
+| `tests/test_ncsc.py` | 9 tests for the NCSC review quick wins |
 | `ACCESSIBILITY.md` | What was checked for accessibility, what was fixed and what's left |
 | `NCSC-REVIEW.md` | The app checked against the NCSC Secure design principles, with a prioritised fix list |
 | `SECURITY.md` | Security review results, the fix, and what must happen before real use |
@@ -115,6 +118,7 @@ All limits are in [`app/config.py`](app/config.py).
 
 - Sign-in is email and password, set by an administrator from the command line.
   A real company would use its own single sign-on (e.g. Microsoft) instead.
-- No lockout after repeated wrong passwords yet.
+- Sign-in for an email is paused for 15 minutes after 5 wrong passwords.
+- Security events are written to `onebuy-security.log` (next to the database).
 - One demo user per role. Nobody can approve their own request (R2).
 - Python 3.7 on this Mac, so packages are pinned to older versions.

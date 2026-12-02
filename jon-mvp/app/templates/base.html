@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}OneBuy{% endblock %}</title>
-  <script src="https://cdn.tailwindcss.com/3.4.5"></script>
+  {# Served from this app, not a public CDN (NCSC 3.4). See static/VENDORED.md #}
+  <meta name="htmx-config" content='{"allowEval": false}'>
+  <script src="/static/vendor/tailwind-3.4.5.js"></script>
   {% include "themes/" ~ theme ~ ".html" %}
   {% include "themes/dark.html" %}
-  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <script src="/static/vendor/htmx-1.9.12.min.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen"{% if csrf_token %} hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'{% endif %}>
   {# Accessibility: lets keyboard and screen-reader users jump past the menus #}

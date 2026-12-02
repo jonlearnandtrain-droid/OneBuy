@@ -1,8 +1,12 @@
 {# R12 theme 1: inspired by modern learning portals (style only) #}
   <!-- R12: look and feel inspired by modern learning portals (style only, no brand assets) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Inter font, served from this app (one file covers every weight) */
+    @font-face {
+      font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+      src: url("/static/fonts/inter-latin-wght-normal.woff2") format("woff2");
+    }
+  </style>
   <script>
     // One place to change the theme: "indigo" in the templates now means this blue.
     tailwind.config = {

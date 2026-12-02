@@ -137,6 +137,11 @@
            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
     <button class="mt-3 px-4 py-2 rounded-lg bg-sky-700 text-white hover:bg-sky-800">{{ action.label }}</button>
   </form>
+  {% elif own_blocked %}
+  <div class="mb-6 rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-700">
+    Next: <strong>{{ action.label | lower }}</strong>. You raised this request, so someone else
+    in the <strong>{{ action.actor }}</strong> team needs to do this (separation of duties).
+  </div>
   {% else %}
   <div class="mb-6 rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-600">
     Next: <strong>{{ action.label | lower }}</strong> –

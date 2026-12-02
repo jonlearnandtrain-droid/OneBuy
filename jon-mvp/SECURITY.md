@@ -100,15 +100,18 @@ reporting line), and finance partners see every cost centre. Both are
 decisions to confirm with the business.
 
 A design review against the NCSC Secure design principles, with a
-prioritised fix list, is in [NCSC-REVIEW.md](NCSC-REVIEW.md).
+prioritised fix list, is in [NCSC-REVIEW.md](NCSC-REVIEW.md). Its six quick
+wins are built: API pages closed, a security event log, sign-in paused after
+repeated wrong passwords, separation of duties for procurement and goods-in,
+security headers, and no public CDNs.
 
 ## Before any real use (deployment blockers)
 
 1. ~~Real login~~ ✅ and ~~CSRF protection~~ ✅ (above). Better still: the
    company's **single sign-on** (e.g. Microsoft Entra), so passwords and
    multi-factor sign-in are handled centrally.
-2. **Lock out or slow down** repeated wrong passwords, and a way for people to
-   reset their own password.
+2. ~~Lock out or slow down repeated wrong passwords~~ ✅ (NCSC quick wins).
+   Still needed: a way for people to reset their own password.
 3. ~~Restrict the Setup demo buttons~~ ✅ (demo mode only). Never run demo mode with real data.
 4. **Run over HTTPS** (the session cookie is marked Secure automatically on HTTPS).
 5. **Check third-party libraries** for known vulnerabilities (e.g. `pip-audit`),

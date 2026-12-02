@@ -25,6 +25,12 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at  TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS login_failures (
+    id          INTEGER PRIMARY KEY,
+    email       TEXT NOT NULL,             -- stored lower case
+    failed_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS requests (
     id                INTEGER PRIMARY KEY,
     reference         TEXT UNIQUE,

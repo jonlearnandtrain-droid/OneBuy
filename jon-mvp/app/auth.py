@@ -70,6 +70,41 @@ def set_password(email, password):
         # Changing a password signs that person out everywhere
         conn.execute("DELETE FROM sessions WHERE user_id = (SELECT id FROM users "
                      "WHERE lower(email) = lower(?))", (email.strip(),))
+    clear_failures(email)
+
+
+# ---------- slowing down password guessing ----------
+# After LOCKOUT_ATTEMPTS wrong passwords for one email within LOCKOUT_MINUTES,
+# sign-in for that email is paused. It works the same for emails that don't
+# exist, so it doesn't reveal who has an account.
+
+def _email_key(email):
+    return (email or "").strip().lower()[:254]
+
+
+def _window_start():
+    return (datetime.utcnow() - timedelta(minutes=config.LOCKOUT_MINUTES)).strftime(
+        "%Y-%m-%d %H:%M:%S")
+
+
+def is_locked(email):
+    with db.get_conn() as conn:
+        count = conn.execute(
+            "SELECT COUNT(*) FROM login_failures WHERE email = ? AND failed_at > ?",
+            (_email_key(email), _window_start())).fetchone()[0]
+    return count >= config.LOCKOUT_ATTEMPTS
+
+
+def record_failure(email):
+    with db.get_conn() as conn:
+        conn.execute("DELETE FROM login_failures WHERE failed_at < datetime('now', '-1 day')")
+        conn.execute("INSERT INTO login_failures (email, failed_at) VALUES (?, ?)",
+                     (_email_key(email), _now()))
+
+
+def clear_failures(email):
+    with db.get_conn() as conn:
+        conn.execute("DELETE FROM login_failures WHERE email = ?", (_email_key(email),))
 
 
 def authenticate(email, password):

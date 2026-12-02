@@ -74,4 +74,6 @@ DEMO_MODE = _os.environ.get("ONEBUY_DEMO") == "1"
 
 SESSION_HOURS = 8           # how long you stay signed in
 PASSWORD_MIN_LENGTH = 12
+LOCKOUT_ATTEMPTS = 5        # wrong passwords in a row for one email...
+LOCKOUT_MINUTES = 15        # ...pause sign-in for that email for this long
 EMAIL_DOMAIN = "onebuy.test"  # demo users' emails: first.last@onebuy.test

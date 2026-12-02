@@ -12,7 +12,7 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import urlencode
 
-from app import auth, config, db, notifier, workflow
+from app import audit, auth, config, db, notifier, workflow
 from app.main import app
 
 
@@ -85,6 +85,8 @@ class LoginTests(unittest.TestCase):
 
     def tearDown(self):
         config.DEMO_MODE = self.original_demo
+        if audit.log_path().exists():
+            audit.log_path().unlink()
         db.DB_PATH = self.original_path
         if notifier.LOG_PATH.exists():
             notifier.LOG_PATH.unlink()

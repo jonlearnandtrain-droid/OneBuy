@@ -7,9 +7,10 @@ import secrets
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import attachments, auth, config, db, fraud, metrics, notifier, sample_data, workflow
+from app import attachments, audit, auth, config, db, fraud, metrics, notifier, sample_data, workflow
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -39,12 +40,69 @@ async def guard(request: Request):
         if not given:
             given = (await request.form()).get("csrf_token")
         if not auth.tokens_match(request.state.csrf, given):
+            audit.log(audit.CSRF_FAILED, request, request.state.user)
             raise HTTPException(status_code=403, detail="This form has expired. "
                                 "Please go back, refresh the page and try again.")
 
 
-app = FastAPI(title="OneBuy", dependencies=[Depends(guard)])
+# The built-in API pages (/docs, /redoc, /openapi.json) are switched off:
+# they listed every route to anyone, signed in or not (NCSC 2.2).
+app = FastAPI(title="OneBuy", dependencies=[Depends(guard)],
+              docs_url=None, redoc_url=None, openapi_url=None)
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+# Tailwind, htmx and the Inter font are served from here, not public CDNs
+# (NCSC 3.4). Versions and checksums are in static/VENDORED.md.
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+# Only load scripts, styles, fonts and images from this app; never be shown
+# inside another site. 'unsafe-inline' is still needed for the small scripts
+# and styles in the templates and for Tailwind (see SECURITY.md).
+CONTENT_SECURITY_POLICY = "; ".join([
+    "default-src 'self'", "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
+    "connect-src 'self'", "object-src 'none'", "base-uri 'self'",
+    "form-action 'self'", "frame-ancestors 'none'",
+])
+
+
+class SecurityHeaders:
+    """Security headers on every response (NCSC 2.2). A plain ASGI
+    middleware, so it never touches the page itself."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        # Read the path now: routing into /static changes scope["path"] later
+        is_static = scope["path"].startswith("/static/")
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = [(k, v) for k, v in message.get("headers", [])
+                           if k.lower() != b"cache-control" or is_static]
+                extra = {
+                    "content-security-policy": CONTENT_SECURITY_POLICY,
+                    "x-frame-options": "DENY",                 # no clickjacking
+                    "x-content-type-options": "nosniff",
+                    "referrer-policy": "same-origin",          # don't leak addresses to other sites
+                    "permissions-policy": "camera=(), microphone=(), geolocation=()",
+                    "cross-origin-opener-policy": "same-origin",
+                }
+                if scope.get("scheme") == "https":
+                    extra["strict-transport-security"] = "max-age=31536000"
+                if not is_static:
+                    extra["cache-control"] = "no-store"        # don't keep copies of pages (NCSC 5.8)
+                headers += [(k.encode(), v.encode()) for k, v in extra.items()]
+                message = dict(message, headers=headers)
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+app.add_middleware(SecurityHeaders)
 
 
 @app.exception_handler(SignInNeeded)
@@ -211,6 +269,7 @@ def login_form(request: Request, next: str = "/", switch: str = ""):
 
 def _check_login_csrf(request: Request, given):
     if not auth.tokens_match(request.cookies.get(auth.LOGIN_CSRF_COOKIE), given):
+        audit.log(audit.CSRF_FAILED, request, form="sign in")
         raise HTTPException(status_code=403, detail="This sign-in form has expired. "
                             "Please go back, refresh the page and try again.")
 
@@ -219,10 +278,20 @@ def _check_login_csrf(request: Request, given):
 def login(request: Request, email: str = Form(""), password: str = Form(""),
           next: str = Form("/"), csrf_token: str = Form("")):
     _check_login_csrf(request, csrf_token)
+    attempted = (email or "").strip().lower()
+    if auth.is_locked(email):
+        audit.log(audit.SIGN_IN_LOCKED, request, email=attempted)
+        return login_page(request, "Too many attempts. For your security, signing in with "
+                          "this email is paused for {} minutes.".format(config.LOCKOUT_MINUTES),
+                          email, next, status_code=429)
     user_id = auth.authenticate(email, password)
     if user_id is None:
+        auth.record_failure(email)
+        audit.log(audit.SIGN_IN_FAILED, request, email=attempted)
         return login_page(request, "That email and password don't match. Please try again.",
                           email, next, status_code=401)
+    auth.clear_failures(email)
+    audit.log(audit.SIGN_IN, request, email=attempted, user_id=user_id)
     return _signed_in(request, user_id, next)
 
 
@@ -235,11 +304,13 @@ def demo_login(request: Request, user_id: int = Form(...), next: str = Form("/")
     _check_login_csrf(request, csrf_token)
     if user_id not in {u["id"] for u in db.list_users()}:
         raise HTTPException(status_code=404)
+    audit.log(audit.SIGN_IN_DEMO, request, user_id=user_id)
     return _signed_in(request, user_id, next)
 
 
 @app.post("/logout")
 def logout(request: Request):
+    audit.log(audit.SIGN_OUT, request, current_user(request))
     auth.end_session(request.cookies.get(auth.SESSION_COOKIE))
     response = RedirectResponse("/login", status_code=303)
     response.delete_cookie(auth.SESSION_COOKIE)
@@ -313,6 +384,7 @@ def check_can_view(request: Request, request_id: int):
     """Need to know: a request you can't see is 'Not found', so you can't even
     tell whether it exists (e.g. by changing the number in the address)."""
     if not workflow.can_view(request_id, current_user(request)):
+        audit.log(audit.ACCESS_DENIED, request, current_user(request), request_id=request_id)
         raise HTTPException(status_code=404, detail="Request not found")
 
 
@@ -441,6 +513,7 @@ def request_detail(request: Request, request_id: int, error: str = "", done: str
         "kind_labels": attachments.KIND_LABELS,
         "action": action,
         "can_act": workflow.can_do(action, req, current_user(request)),
+        "own_blocked": workflow.own_request_blocked(action, req, me),
         "can_withdraw": workflow.can_withdraw(req, me),
         "req": req,
         "approvals": approvals,
@@ -509,7 +582,11 @@ def download_attachment(request: Request, attachment_id: int):
     as a web page), with its original name. Only for people who can see
     the request it belongs to."""
     row, path, content_type = attachments.get(attachment_id)
-    if row is None or not workflow.can_view(row["request_id"], current_user(request)):
+    if row is None:
+        raise HTTPException(status_code=404, detail="File not found")
+    if not workflow.can_view(row["request_id"], current_user(request)):
+        audit.log(audit.ACCESS_DENIED, request, current_user(request),
+                  attachment_id=attachment_id)
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(path, media_type=content_type, filename=row["original_name"],
                         headers={"X-Content-Type-Options": "nosniff"})
@@ -521,6 +598,7 @@ def export_csv(request: Request, scope: str = "mine"):
     same search and filters as the home page."""
     me = current_user(request)
     if scope == "all" and not workflow.sees_everything(me):
+        audit.log(audit.ACCESS_DENIED, request, me, what="all requests CSV")
         raise HTTPException(status_code=404)  # need to know
     requester_id = None if scope == "all" else me["id"]
     # The BOM (﻿) makes Excel show £ signs correctly
@@ -538,6 +616,7 @@ def export_csv(request: Request, scope: str = "mine"):
 def metrics_page(request: Request):
     """R13: what's being bought. Oversight roles only (need to know)."""
     if not workflow.sees_everything(current_user(request)):
+        audit.log(audit.ACCESS_DENIED, request, current_user(request), what="metrics")
         raise HTTPException(status_code=404)
     return render(request, "metrics.html", {"m": metrics.summary(),
                                             "days_text": metrics.days_text})

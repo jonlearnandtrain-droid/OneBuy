@@ -660,7 +660,16 @@ def can_do(action, req, user):
         return False
     if action["actor"] == REQUESTER:
         return req["requester_id"] == user["id"]
+    if req["requester_id"] == user["id"]:
+        return False  # separation of duties: you can't order or receive your own request
     return user["role_title"] == action["actor"]
+
+
+def own_request_blocked(action, req, user):
+    """True when this person's team would normally act, but they raised the
+    request, so someone else in the team must (separation of duties)."""
+    return (action is not None and action["actor"] != REQUESTER
+            and user["role_title"] == action["actor"] and req["requester_id"] == user["id"])
 
 
 def _check_date(text):
@@ -701,6 +710,9 @@ def advance(request_id, user_id, note="", po_number="", supplier_name="",
         action = next_action(req)
         if action is None:
             raise WorkflowError("There's nothing to do on this request right now")
+        if own_request_blocked(action, req, user):
+            raise WorkflowError("You raised this request, so someone else in {} must do "
+                                "this (separation of duties)".format(action["actor"]))
         if not can_do(action, req, user):
             raise WorkflowError("It's not your turn to update this request")
         uploads = []
