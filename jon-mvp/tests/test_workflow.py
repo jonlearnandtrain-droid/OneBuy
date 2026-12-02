@@ -120,6 +120,47 @@ class DecisionTests(unittest.TestCase):
         with self.assertRaises(workflow.WorkflowError):
             workflow.decide(rid, self.users["Sian Finance"], "approved")
 
+    # ----- fulfilment (step 6) -----
+
+    def test_300k_ordered_received_delivered(self):
+        rid = self.raise_request(150_000, 2)
+        for name in ("Sam Senior", "Chris Chief", "Leo Finance"):
+            workflow.decide(rid, self.users[name], "approved")
+        with self.assertRaises(workflow.WorkflowError):  # supplier ref needed
+            workflow.advance(rid, self.users["Priya Procurement"])
+        workflow.advance(rid, self.users["Priya Procurement"], supplier_ref="PO-123")
+        self.assertEqual(self.status(rid), workflow.ORDERED)
+        workflow.advance(rid, self.users["Gus Goods-in"])
+        self.assertEqual(self.status(rid), workflow.RECEIVED_AT_OFFICE)
+        workflow.advance(rid, self.users["Alex Engineer"])
+        self.assertEqual(self.status(rid), workflow.DELIVERED)
+        self.assertEqual(workflow.get_request(rid)[0]["supplier_ref"], "PO-123")
+
+    def test_750_self_purchase_skips_procurement(self):
+        rid = self.raise_request(375, 2)
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        workflow.decide(rid, self.users["Sian Finance"], "approved")
+        with self.assertRaises(workflow.WorkflowError):  # procurement can't act
+            workflow.advance(rid, self.users["Priya Procurement"], supplier_ref="X")
+        workflow.advance(rid, self.users["Alex Engineer"])
+        self.assertEqual(self.status(rid), workflow.BOUGHT)
+
+    def test_wrong_person_cannot_mark_received(self):
+        rid = self.raise_request(5_000)
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        workflow.decide(rid, self.users["Sian Finance"], "approved")
+        workflow.advance(rid, self.users["Priya Procurement"], supplier_ref="PO-9")
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.advance(rid, self.users["Alex Engineer"])
+
+    def test_waiting_for_lists_fulfilment_tasks(self):
+        rid = self.raise_request(5_000)
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        workflow.decide(rid, self.users["Sian Finance"], "approved")
+        waiting = workflow.waiting_for(self.users["Priya Procurement"])
+        self.assertEqual([r["id"] for r in waiting], [rid])
+        self.assertEqual(workflow.waiting_for(self.users["Gus Goods-in"]), [])
+
 
 if __name__ == "__main__":
     unittest.main()

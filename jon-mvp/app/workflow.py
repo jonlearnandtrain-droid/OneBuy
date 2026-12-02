@@ -255,6 +255,77 @@ def decide(request_id, user_id, decision, comment=""):
     return new_status
 
 
+# ---------- after approval: ordering, receiving, delivery ----------
+
+REQUESTER = "requester"  # special actor: the person who raised the request
+
+# status -> (who acts, button label, next status, needs supplier reference)
+FULFILMENT = {
+    AWAITING_ORDER: ("Procurement", "Mark as ordered", ORDERED, True),
+    ORDERED: ("Goods-in", "Mark as received at office", RECEIVED_AT_OFFICE, False),
+    RECEIVED_AT_OFFICE: (REQUESTER, "Confirm I've received it", DELIVERED, False),
+    APPROVED_SELF_PURCHASE: (REQUESTER, "Mark as bought and received", BOUGHT, False),
+}
+
+
+def next_action(req):
+    """The fulfilment step a request is waiting for, or None.
+
+    Returns a dict: actor, label, next_status, needs_supplier_ref.
+    """
+    step = FULFILMENT.get(req["status"])
+    if step is None:
+        return None
+    actor, label, next_status, needs_ref = step
+    return {"actor": actor, "label": label, "next_status": next_status,
+            "needs_supplier_ref": needs_ref}
+
+
+def can_do(action, req, user):
+    """Can this user carry out this fulfilment action?"""
+    if action is None:
+        return False
+    if action["actor"] == REQUESTER:
+        return req["requester_id"] == user["id"]
+    return user["role_title"] == action["actor"]
+
+
+def advance(request_id, user_id, note="", supplier_ref=""):
+    """Move a request on to its next fulfilment status."""
+    note = (note or "").strip()
+    supplier_ref = (supplier_ref or "").strip()
+    with get_conn() as conn:
+        req = conn.execute(
+            "SELECT * FROM requests WHERE id = ?", (request_id,)
+        ).fetchone()
+        user = conn.execute(
+            "SELECT * FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+        if req is None or user is None:
+            raise WorkflowError("Request not found")
+        action = next_action(req)
+        if action is None:
+            raise WorkflowError("There's nothing to do on this request right now")
+        if not can_do(action, req, user):
+            raise WorkflowError("It's not your turn to update this request")
+        if action["needs_supplier_ref"] and not supplier_ref:
+            raise WorkflowError("Please enter the supplier's order reference")
+
+        if supplier_ref:
+            conn.execute("UPDATE requests SET supplier_ref = ? WHERE id = ?",
+                         (supplier_ref, request_id))
+            note = ("Supplier ref: " + supplier_ref + ". " + note).strip()
+        conn.execute("UPDATE requests SET status = ? WHERE id = ?",
+                     (action["next_status"], request_id))
+        conn.execute(
+            """INSERT INTO events (request_id, user_id, action, from_status,
+                   to_status, note) VALUES (?, ?, ?, ?, ?, ?)""",
+            (request_id, user_id, action["next_status"], req["status"],
+             action["next_status"], note),
+        )
+    return action["next_status"]
+
+
 _LIST_SQL = """SELECT r.*, u.name AS requester_name
                FROM requests r JOIN users u ON u.id = r.requester_id"""
 
@@ -270,12 +341,11 @@ def list_requests(requester_id=None):
 
 
 def waiting_for(user_id):
-    """Requests where it's this user's turn to act.
-
-    Step 5: approvals only. Step 6 adds procurement, goods-in and requester tasks.
-    """
+    """Requests where it's this user's turn to act: approvals, then fulfilment."""
     with get_conn() as conn:
-        return conn.execute(
+        user = conn.execute("SELECT * FROM users WHERE id = ?",
+                            (user_id,)).fetchone()
+        approvals = conn.execute(
             _LIST_SQL + """
             JOIN approvals a ON a.request_id = r.id
             WHERE a.approver_id = ? AND a.decision = 'pending'
@@ -285,6 +355,14 @@ def waiting_for(user_id):
             ORDER BY r.id""",
             (user_id, REJECTED),
         ).fetchall()
+        statuses = list(FULFILMENT)
+        candidates = conn.execute(
+            _LIST_SQL + " WHERE r.status IN ({}) ORDER BY r.id".format(
+                ",".join("?" * len(statuses))),
+            statuses,
+        ).fetchall()
+    fulfilment = [r for r in candidates if can_do(next_action(r), r, user)]
+    return list(approvals) + fulfilment
 
 
 def current_approval(approvals):

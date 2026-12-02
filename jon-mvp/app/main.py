@@ -121,7 +121,10 @@ def request_detail(request: Request, request_id: int, error: str = ""):
     req, approvals, events = workflow.get_request(request_id)
     if req is None:
         raise HTTPException(status_code=404, detail="Request not found")
+    action = workflow.next_action(req)
     return render(request, "request.html", {
+        "action": action,
+        "can_act": workflow.can_do(action, req, current_user(request)),
         "req": req,
         "approvals": approvals,
         "events": events,
@@ -137,6 +140,17 @@ def decide(request: Request, request_id: int,
     url = "/requests/{}".format(request_id)
     try:
         workflow.decide(request_id, current_user(request)["id"], decision, comment)
+    except workflow.WorkflowError as e:
+        return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
+    return RedirectResponse(url, status_code=303)
+
+
+@app.post("/requests/{request_id}/advance")
+def advance(request: Request, request_id: int,
+            note: str = Form(""), supplier_ref: str = Form("")):
+    url = "/requests/{}".format(request_id)
+    try:
+        workflow.advance(request_id, current_user(request)["id"], note, supplier_ref)
     except workflow.WorkflowError as e:
         return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
     return RedirectResponse(url, status_code=303)
