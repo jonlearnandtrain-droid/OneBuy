@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% macro request_table(rows, empty_text) %}
+{% macro request_table(rows, empty_text, link_href=None, link_text=None) %}
 {% if rows %}
 <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
   <table class="w-full text-sm">
@@ -29,7 +29,9 @@
   </table>
 </div>
 {% else %}
-<div class="bg-white rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{{ empty_text }}</div>
+<div class="bg-white rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+  {{ empty_text }}{% if link_href %} <a href="{{ link_href }}" class="text-indigo-700 font-medium hover:underline">{{ link_text }}</a>{% endif %}
+</div>
 {% endif %}
 {% endmacro %}
 
@@ -67,7 +69,7 @@
     Waiting for me
     {% if waiting %}<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-xs">{{ waiting | length }}</span>{% endif %}
   </h2>
-  {{ request_table(waiting, "Nothing waiting for you. 🎉") }}
+  {{ request_table(waiting, "All clear. Nothing needs your approval right now.") }}
 </section>
 
 <section class="mb-10">
@@ -75,7 +77,7 @@
     <h2 class="text-lg font-semibold">My requests</h2>
     {% if mine %}<a href="/export.csv?scope=mine" class="text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">⬇ Download CSV</a>{% endif %}
   </div>
-  {{ request_table(mine, "You haven't raised any requests yet.") }}
+  {{ request_table(mine, "You haven't raised anything yet. Need something for work?", "/requests/new", "Raise your first request ›") }}
 </section>
 
 <section>
@@ -83,6 +85,6 @@
     <h2 class="text-lg font-semibold">All requests</h2>
     {% if all_requests %}<a href="/export.csv?scope=all" class="text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">⬇ Download CSV</a>{% endif %}
   </div>
-  {{ request_table(all_requests, "No requests yet.") }}
+  {{ request_table(all_requests, "No one has raised a request yet. Want to see how it works?", "/setup", "Load the sample data ›") }}
 </section>
 {% endblock %}

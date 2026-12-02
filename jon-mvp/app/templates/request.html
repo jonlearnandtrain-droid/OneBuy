@@ -13,8 +13,26 @@
 <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
 {% endif %}
 {% if done_message %}
-<div role="status" class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 text-sm flex gap-2">
-  <span aria-hidden="true" class="font-bold">✓</span><span>{{ done_message }}</span>
+<div role="status" class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 text-sm flex items-center gap-2">
+  {% if request.query_params.get("done") == "approved" %}
+  {# Apple "Delight": a tick that draws itself when you approve (still, for people who turn motion off) #}
+  <svg class="approve-tick shrink-0" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+    <path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .approve-tick circle { stroke-dasharray: 63; stroke-dashoffset: 63; animation: tick-draw .5s ease-out forwards; }
+      .approve-tick path { stroke-dasharray: 16; stroke-dashoffset: 16; animation: tick-draw .3s ease-out .45s forwards; }
+      .approve-tick { animation: tick-pop .3s ease-out .7s; }
+      @keyframes tick-draw { to { stroke-dashoffset: 0; } }
+      @keyframes tick-pop { 50% { transform: scale(1.2); } }
+    }
+  </style>
+  {% else %}
+  <span aria-hidden="true" class="font-bold">✓</span>
+  {% endif %}
+  <span>{{ done_message }}</span>
 </div>
 {% endif %}
 

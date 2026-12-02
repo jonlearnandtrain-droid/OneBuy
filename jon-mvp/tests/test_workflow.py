@@ -817,3 +817,33 @@ class FriendlyTextTests(unittest.TestCase):
         self.assertEqual(done_message("rejected", req, None, None),
                          "Rejected. Alex Engineer has been told why.")
         self.assertEqual(done_message("<script>", req, None, None), "")
+
+    def _render(self, name, **ctx):
+        from app.main import templates
+        return templates.env.get_template(name).render(**ctx)
+
+    def test_preview_says_what_happens_next(self):
+        steps = [("Line manager", "Sam Senior", "Senior Engineer")]
+        html = self._render("partials/route_preview.html", threshold=1000,
+                            p={"total_pence": 60000, "route": "self", "steps": steps, "error": None})
+        self.assertIn("What happens next", html)
+        self.assertIn("Sam Senior is notified as soon as you submit", html)
+        self.assertIn("upload the receipt", html)
+        html = self._render("partials/route_preview.html", threshold=1000,
+                            p={"total_pence": 600000, "route": "procurement", "steps": steps, "error": None})
+        self.assertIn("procurement orders it", html)
+        # Nothing to say until there's a route
+        html = self._render("partials/route_preview.html", threshold=1000,
+                            p={"total_pence": 0, "route": "self", "steps": [], "error": None})
+        self.assertNotIn("What happens next", html)
+
+    def test_more_details_opens_only_when_filled_in(self):
+        from app.main import templates
+        card = templates.env.get_template("partials/line_card.html").module.line_card
+        closed = str(card({"line_type": "Hardware", "quantity": "1"}, ["Hardware"]))
+        opened = str(card({"line_type": "Hardware", "sku": "ABC-1"}, ["Hardware"]))
+        self.assertIn("More details", closed)
+        self.assertNotIn("open>", closed.replace(" ", "").replace("\n", ""))
+        self.assertIn('value="ABC-1"', opened)
+        self.assertRegex(opened, r"<details[^>]*\bopen\b")
+        self.assertNotRegex(closed, r"<details[^>]*\bopen\b")

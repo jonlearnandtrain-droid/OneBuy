@@ -1,0 +1,54 @@
+{# One item on the request form (used by new.html) #}
+{% set input = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" %}
+
+{% macro line_card(line, line_types) %}
+<div class="line rounded-lg border border-slate-200 bg-slate-50 p-4">
+  <div class="flex items-center justify-between mb-3">
+    <span class="line-label text-sm font-semibold text-slate-700">Item</span>
+    <button type="button" class="remove-line text-sm text-rose-700 hover:underline">Remove</button>
+  </div>
+  <div class="grid gap-3 md:grid-cols-6">
+    <label class="block md:col-span-2">
+      <span class="text-xs font-medium text-slate-600">Type *</span>
+      <select name="line_type" class="{{ input }}">
+        {% for t in line_types %}
+        <option {% if line.line_type == t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="block md:col-span-4">
+      <span class="text-xs font-medium text-slate-600">Item name *</span>
+      <input name="item_name" value="{{ line.item_name or '' }}" class="{{ input }}">
+    </label>
+    <label class="block md:col-span-2">
+      <span class="text-xs font-medium text-slate-600">Price per unit, ex VAT (£) *</span>
+      <input name="unit_price" inputmode="decimal" placeholder="0.00" value="{{ line.unit_price or '' }}" class="price {{ input }}">
+    </label>
+    <label class="block md:col-span-2">
+      <span class="text-xs font-medium text-slate-600">Quantity *</span>
+      <input name="quantity" type="number" min="1" step="1" value="{{ line.quantity or 1 }}" class="qty {{ input }}">
+    </label>
+    <div class="md:col-span-2 flex flex-col justify-end">
+      <span class="text-xs font-medium text-slate-600">Line total (ex VAT)</span>
+      <span class="line-total mt-1 py-2 text-right font-semibold tabular-nums">£0.00</span>
+    </div>
+    {# Apple "Simplicity": optional fields tucked away (open if already filled in) #}
+    <details class="md:col-span-6 group" {% if line.sku or line.description %}open{% endif %}>
+      <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none text-sm text-indigo-700 hover:underline w-fit">
+        <span class="group-open:hidden">+ More details</span><span class="hidden group-open:inline">− Fewer details</span>
+        <span class="text-slate-500">(SKU, description)</span>
+      </summary>
+      <div class="grid gap-3 md:grid-cols-6 mt-2">
+        <label class="block md:col-span-2">
+          <span class="text-xs font-medium text-slate-600">SKU / part number</span>
+          <input name="sku" value="{{ line.sku or '' }}" class="{{ input }}">
+        </label>
+        <label class="block md:col-span-4">
+          <span class="text-xs font-medium text-slate-600">Description</span>
+          <input name="description" value="{{ line.description or '' }}" class="{{ input }}">
+        </label>
+      </div>
+    </details>
+  </div>
+</div>
+{% endmacro %}

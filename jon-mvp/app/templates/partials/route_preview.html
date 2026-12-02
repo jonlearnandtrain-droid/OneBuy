@@ -27,5 +27,19 @@
       {% if p.route == "self" %}Under £{{ "{:,}".format(threshold) }}, so it doesn't go through procurement.{% else %}£{{ "{:,}".format(threshold) }} or more, so procurement places the order.{% endif %}
       {% if p.steps | length == 3 %}An extra business unit approver is needed because the total is above your line manager's limit.{% endif %}
     </p>
+    {# Apple "Responsibility": be open about what happens and who sees it #}
+    <div class="mt-3 border-t border-indigo-100 pt-3">
+      <div class="font-medium text-slate-700 mb-1">What happens next</div>
+      <ul class="list-disc pl-5 space-y-0.5 text-slate-600">
+        <li>{{ p.steps[0][1] }} is notified as soon as you submit. Each approver is told when it's their turn.</li>
+        <li>You're notified if it's approved, sent back for changes or rejected.</li>
+        {% if p.route == "self" %}
+        <li>Once it's approved, you buy it and upload the receipt to finish.</li>
+        {% else %}
+        <li>Once it's approved, procurement orders it and adds the PO number. Goods-in receives it, then it's delivered to you.</li>
+        {% endif %}
+        <li>Anyone using OneBuy can see this request, its items and any attached quote.</li>
+      </ul>
+    </div>
   {% endif %}
 </div>
