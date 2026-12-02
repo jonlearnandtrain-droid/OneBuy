@@ -365,8 +365,18 @@ or font:
 - Bright blue accent and pill-shaped buttons; outlined inputs with a blue
   focus ring.
 - Softer, rounder cards and a near-black hero card on the home page.
-- The theme lives in one place (`templates/base.html`), so it's easy to
-  change or swap for a company style later.
+- The theme lives in one place, so it's easy to change or swap for a
+  company style later.
+
+**Second theme: "Minimal" (inspired by apple.com)** - Jon asked to try it.
+Light grey background, near-black text, the device's own system font,
+frosted see-through header, big semi-bold headlines with grey subtitles,
+blue pill buttons, borderless rounded cards and a light centred hero. No
+Apple name, logo, images or downloaded fonts.
+
+**Switching:** Setup → "Look and feel" switches between Modern and Minimal
+(saved in a cookie, so it only changes that browser). Each theme is one
+file in `templates/themes/`; adding another means adding one file.
 
 **Priority:** Could *(suggested)* · **Size:** M
 
@@ -488,3 +498,4 @@ session gets summarised.
 | 2 Dec, afternoon | **Built R13 (metrics page).** New Metrics link: approved spend, value waiting for approval, average time to approve and to deliver; charts by status, month, cost centre, line type, top items and suppliers. Request totals inc VAT; line figures ex VAT (VAT is only worked out per request). Sample data is now spread over the past few months so the charts and timings look realistic. 69 tests passing. |
 | 2 Dec, afternoon | **Built R14 (fraud checks).** Four rules: just under a limit, split purchase, repeat self-purchases, self-approval attempts. Flags warn approvers on the request page, notify both Deputy Directors and appear on a Flags page only they can see. Warn only, never shown to the requester. Two new sample laptops (OB-0010, OB-0011) show a flagged split purchase. 82 tests passing. |
 | 2 Dec, afternoon | **Built R12 (look and feel).** Restyled from u.cisco.com's general style (inspiration only, no brand assets): navy top band, Inter font, light large headings, blue pill buttons, rounder cards, dark hero on the home page. Theme set in one place in `base.html`. |
+| 2 Dec, afternoon | **Added a second theme, "Minimal" (apple.com-inspired), and a theme switch on Setup** so the team can compare both looks. |

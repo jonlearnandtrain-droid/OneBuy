@@ -1,0 +1,38 @@
+{# R12 theme 2: "Minimal", inspired by apple.com's general style (style only,
+   no Apple name, logo, images or downloaded fonts). Uses the device's own
+   system font, which on a Mac or iPhone is San Francisco. #}
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ["-apple-system", "BlinkMacSystemFont", "Helvetica Neue", "Helvetica", "Arial", "sans-serif"] },
+          colors: {
+            indigo: { 50: "#f0f7ff", 100: "#dcecff", 200: "#b8d8ff", 300: "#86bcff",
+                      400: "#4d9bf5", 500: "#147ce5", 600: "#0071e3", 700: "#0062c4",
+                      800: "#004f9e", 900: "#003a75" },
+            ink: "#1d1d1f",
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body, body.text-slate-800, .text-slate-800, .text-slate-900 { color: #1d1d1f; }
+    body { background: #f5f5f7; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
+    h1 { font-weight: 600 !important; letter-spacing: -0.025em; }
+    main h1:not(.hero-title) { font-size: 2.5rem !important; line-height: 1.1 !important; }
+    main h2 { font-weight: 600 !important; letter-spacing: -0.015em; }
+    .text-slate-500, .text-slate-600 { color: #6e6e73 !important; }
+    /* Borderless white cards with large rounded corners */
+    main .rounded-xl { border-radius: 18px; }
+    main .bg-white.border, main .bg-white.border-slate-200 { border-color: transparent !important; }
+    main .shadow-sm { box-shadow: 0 2px 12px rgb(0 0 0 / 0.04); }
+    main thead.bg-slate-50 { background: transparent; }
+    /* Pill buttons */
+    button.rounded-lg, a.rounded-lg[class*="bg-"], a.rounded-lg[class*="border"],
+    button[class*="bg-"] { border-radius: 980px; }
+    /* Soft inputs with a wide, gentle focus ring */
+    input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #d2d2d7; border-radius: 12px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #0071e3; box-shadow: 0 0 0 4px rgb(0 113 227 / 0.3); }
+    a { text-underline-offset: 3px; }
+  </style>

@@ -34,6 +34,20 @@
 {% endmacro %}
 
 {% block content %}
+{% if theme == 'minimal' %}
+<!-- R12 minimal theme: light, centred hero -->
+<section class="mb-10 rounded-[28px] bg-white px-6 py-14 md:py-16 text-center">
+  <p class="text-sm font-semibold text-[#bf4800]">{{ me.role_title }}</p>
+  <h1 class="hero-title mt-2 text-5xl md:text-6xl">Hello, {{ me.name.split(" ")[0] }}.</h1>
+  <p class="mt-4 mx-auto max-w-xl text-xl text-[#6e6e73]">
+    {% if waiting %}{{ waiting | length }} request{{ "" if waiting | length == 1 else "s" }} waiting for you.{% else %}Nothing is waiting for you.{% endif %}
+    Buying, made simple.</p>
+  <div class="mt-7 flex flex-wrap items-center justify-center gap-6">
+    <a href="/requests/new" class="px-6 py-3 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">New request</a>
+    <a href="/metrics" class="text-indigo-600 text-lg hover:underline">See metrics ›</a>
+  </div>
+</section>
+{% else %}
 <!-- R12: dark hero card -->
 <section class="mb-10 rounded-3xl bg-[#111214] text-white px-6 py-10 md:px-10 md:py-12">
   <p class="text-sm text-slate-400">{{ me.role_title }}</p>
@@ -46,6 +60,7 @@
     <a href="/metrics" class="px-5 py-2.5 rounded-lg border border-slate-500 text-white hover:bg-white/10">See metrics</a>
   </div>
 </section>
+{% endif %}
 
 <section class="mb-10">
   <h2 class="text-lg font-semibold mb-3 flex items-center gap-2">

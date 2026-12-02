@@ -14,6 +14,8 @@ app = FastAPI(title="OneBuy")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 USER_COOKIE = "onebuy_user"
+THEME_COOKIE = "onebuy_theme"  # R12: which look to use (demo setting)
+THEMES = {"modern": "Modern (navy and blue)", "minimal": "Minimal (light, Apple-inspired)"}
 
 
 # ---------- display helpers ----------
@@ -77,7 +79,9 @@ def render(request: Request, template, context=None, status_code=200):
             (me["id"],)).fetchone()[0]
         flag_count = (conn.execute("SELECT COUNT(DISTINCT request_id) FROM flags").fetchone()[0]
                       if fraud.can_see_flags(me) else None)  # R14: only for the alert roles
+    theme = request.cookies.get(THEME_COOKIE)
     ctx = {"request": request, "users": db.list_users(), "me": me, "unread": unread,
+           "theme": theme if theme in THEMES else "modern",
            "flag_count": flag_count}
     ctx.update(context or {})
     return templates.TemplateResponse(template, ctx, status_code=status_code)
@@ -337,7 +341,17 @@ def setup_page(request: Request):
         "business_limits": config.BUSINESS_LIMITS,
         "finance_limits": config.FINANCE_LIMITS,
         "threshold": config.SELF_PURCHASE_THRESHOLD,
+        "themes": THEMES,
     })
+
+
+@app.post("/setup/theme")
+def set_theme(request: Request, theme: str = Form(...)):
+    """R12: switch between the looks (saved in a cookie for this browser)."""
+    response = RedirectResponse(back_to(request, "/setup"), status_code=303)
+    if theme in THEMES:
+        response.set_cookie(THEME_COOKIE, theme, samesite="lax", max_age=60 * 60 * 24 * 365)
+    return response
 
 
 @app.post("/setup/reset")
