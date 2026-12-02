@@ -1,14 +1,47 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-8">
-  <h1 class="text-2xl font-semibold mb-2">Hello OneBuy 👋</h1>
-  <p class="text-slate-600">
-    Step 1 is working: FastAPI, Tailwind and htmx are all loaded.
-  </p>
-  <button class="mt-6 px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
-          hx-get="/health" hx-target="#health" hx-swap="innerHTML">
-    Check the server
-  </button>
-  <pre id="health" class="mt-4 text-sm text-emerald-700"></pre>
+<h1 class="text-2xl font-semibold mb-6">OneBuy setup</h1>
+
+<div class="grid gap-6 md:grid-cols-2">
+  <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+    <h2 class="font-semibold mb-3">Demo users</h2>
+    <table class="w-full text-sm">
+      <thead class="text-left text-slate-500">
+        <tr><th class="py-1">Name</th><th>Role</th><th>Line manager</th></tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr class="border-t border-slate-100">
+          <td class="py-1">{{ u.name }}</td>
+          <td>{{ u.role_title }}</td>
+          <td class="text-slate-500">{{ u.line_manager or "–" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+    <h2 class="font-semibold mb-3">Approval limits</h2>
+    <h3 class="text-sm font-medium text-slate-500 mt-2">Business</h3>
+    <ul class="text-sm">
+      {% for role, limit in business_limits %}
+      <li class="flex justify-between border-t border-slate-100 py-1">
+        <span>{{ role }}</span><span>{{ limit | money }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <h3 class="text-sm font-medium text-slate-500 mt-4">Finance partner</h3>
+    <ul class="text-sm">
+      {% for role, limit in finance_limits %}
+      <li class="flex justify-between border-t border-slate-100 py-1">
+        <span>{{ role }}</span><span>{{ limit | money }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="text-sm text-slate-500 mt-4">
+      Under {{ threshold | money }}: approved as normal, then bought by the requester (no procurement).
+    </p>
+  </section>
 </div>
 {% endblock %}

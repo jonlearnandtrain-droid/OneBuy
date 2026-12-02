@@ -1,0 +1,34 @@
+"""OneBuy settings: all the approval rules live here, so they're easy to change.
+
+Amounts are in pounds here for readability. The app converts them to pence.
+A limit of None means "no upper limit".
+"""
+
+# Purchases below this go to self-purchase instead of procurement
+# (they still need approval).
+SELF_PURCHASE_THRESHOLD = 1_000
+
+# Business approvers, lowest to highest. Each can approve up to and
+# including their limit.
+BUSINESS_LIMITS = [
+    ("Senior Engineer", 20_000),
+    ("Lead Engineer", 100_000),
+    ("Principal Engineer", 250_000),
+    ("Chief/Head Engineer", 500_000),
+    ("Deputy Director", 1_000_000),
+    ("Director", None),
+]
+
+# Finance partners, lowest to highest.
+FINANCE_LIMITS = [
+    ("Senior Finance Partner", 100_000),
+    ("Lead Finance Partner", 500_000),
+    ("Deputy Director (Finance)", None),
+]
+
+# Other roles in the process (no approval limits).
+OTHER_ROLES = ["Engineer", "Procurement", "Goods-in"]
+
+
+def pounds_to_pence(pounds):
+    return None if pounds is None else int(round(pounds * 100))
