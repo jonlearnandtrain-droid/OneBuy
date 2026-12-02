@@ -1,7 +1,8 @@
 """OneBuy web app: the pages and buttons live here."""
 from pathlib import Path
+from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
@@ -11,6 +12,8 @@ BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(title="OneBuy")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+USER_COOKIE = "onebuy_user"
 
 
 # ---------- display helpers ----------
@@ -45,12 +48,32 @@ templates.env.filters["pence"] = pence
 templates.env.filters["status_colour"] = status_colour
 
 
-def current_user_id():
-    """Temporary: everyone is Alex Engineer until the 'who am I' dropdown (step 5)."""
-    with db.get_conn() as conn:
-        return conn.execute(
-            "SELECT id FROM users WHERE name = 'Alex Engineer'"
-        ).fetchone()["id"]
+# ---------- "who am I" (demo only: no real login) ----------
+
+def current_user(request: Request):
+    """The demo user chosen in the 'Acting as' dropdown (default: Alex Engineer)."""
+    users = {u["id"]: u for u in db.list_users()}
+    try:
+        user_id = int(request.cookies.get(USER_COOKIE, ""))
+    except ValueError:
+        user_id = None
+    if user_id in users:
+        return users[user_id]
+    return next(u for u in users.values() if u["name"] == "Alex Engineer")
+
+
+def render(request: Request, template, context=None, status_code=200):
+    """Render a page, adding the user list and current user for the top bar."""
+    ctx = {"request": request, "users": db.list_users(), "me": current_user(request)}
+    ctx.update(context or {})
+    return templates.TemplateResponse(template, ctx, status_code=status_code)
+
+
+def back_to(request: Request, default="/"):
+    """Where to send the user after a form post: the page they came from."""
+    referer = request.headers.get("referer", "")
+    base = str(request.base_url)
+    return referer if referer.startswith(base) else default
 
 
 # ---------- pages ----------
@@ -60,63 +83,72 @@ def startup():
     db.init_db()
 
 
+@app.post("/act-as")
+def act_as(request: Request, user_id: int = Form(...)):
+    response = RedirectResponse(back_to(request), status_code=303)
+    response.set_cookie(USER_COOKIE, str(user_id), samesite="lax")
+    return response
+
+
 @app.get("/")
 def home(request: Request):
-    return templates.TemplateResponse(
-        "home.html", {"request": request, "requests": workflow.list_requests()}
-    )
+    me = current_user(request)
+    return render(request, "home.html", {
+        "waiting": workflow.waiting_for(me["id"]),
+        "mine": workflow.list_requests(requester_id=me["id"]),
+        "all_requests": workflow.list_requests(),
+    })
 
 
 @app.get("/requests/new")
 def new_request_form(request: Request):
-    return templates.TemplateResponse(
-        "new.html", {"request": request, "form": {}, "error": None}
-    )
+    return render(request, "new.html", {"form": {}, "error": None})
 
 
 @app.post("/requests")
 async def create_request(request: Request):
     form = dict(await request.form())
     try:
-        request_id = workflow.create_request(current_user_id(), form)
-    except workflow.ValidationError as e:
-        return templates.TemplateResponse(
-            "new.html",
-            {"request": request, "form": form, "error": str(e)},
-            status_code=400,
-        )
+        request_id = workflow.create_request(current_user(request)["id"], form)
+    except (workflow.ValidationError, workflow.WorkflowError) as e:
+        return render(request, "new.html", {"form": form, "error": str(e)},
+                      status_code=400)
     return RedirectResponse("/requests/{}".format(request_id), status_code=303)
 
 
 @app.get("/requests/{request_id}")
-def request_detail(request: Request, request_id: int):
+def request_detail(request: Request, request_id: int, error: str = ""):
     req, approvals, events = workflow.get_request(request_id)
     if req is None:
         raise HTTPException(status_code=404, detail="Request not found")
-    return templates.TemplateResponse(
-        "request.html",
-        {
-            "request": request,
-            "req": req,
-            "approvals": approvals,
-            "events": events,
-            "step_labels": workflow.STEP_LABELS,
-        },
-    )
+    return render(request, "request.html", {
+        "req": req,
+        "approvals": approvals,
+        "events": events,
+        "step_labels": workflow.STEP_LABELS,
+        "current_step": workflow.current_approval(approvals),
+        "error": error,
+    })
+
+
+@app.post("/requests/{request_id}/decide")
+def decide(request: Request, request_id: int,
+           decision: str = Form(...), comment: str = Form("")):
+    url = "/requests/{}".format(request_id)
+    try:
+        workflow.decide(request_id, current_user(request)["id"], decision, comment)
+    except workflow.WorkflowError as e:
+        return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
+    return RedirectResponse(url, status_code=303)
 
 
 @app.get("/setup")
 def setup_page(request: Request):
-    return templates.TemplateResponse(
-        "setup.html",
-        {
-            "request": request,
-            "users": db.list_users(),
-            "business_limits": config.BUSINESS_LIMITS,
-            "finance_limits": config.FINANCE_LIMITS,
-            "threshold": config.SELF_PURCHASE_THRESHOLD,
-        },
-    )
+    return render(request, "setup.html", {
+        "business_limits": config.BUSINESS_LIMITS,
+        "finance_limits": config.FINANCE_LIMITS,
+        "threshold": config.SELF_PURCHASE_THRESHOLD,
+    })
 
 
 @app.get("/health")

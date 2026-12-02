@@ -9,6 +9,36 @@
   <span class="px-3 py-1 rounded-full text-sm font-medium {{ req.status | status_colour }}">{{ req.status }}</span>
 </div>
 
+{% if error %}
+<div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
+{% endif %}
+
+{% if current_step and req.status != "Rejected" %}
+  {% if current_step.approver_id == me.id %}
+  <form method="post" action="/requests/{{ req.id }}/decide"
+        class="mb-6 rounded-xl border-2 border-indigo-300 bg-indigo-50 p-5">
+    <h2 class="font-semibold text-indigo-900">Your decision needed</h2>
+    <p class="text-sm text-indigo-800 mb-3">
+      {{ step_labels[current_step.step_type] }} approval of {{ req.total_pence | pence }}
+      (your limit: {{ (current_step.approver_limit_pence // 100) | money if current_step.approver_limit_pence is not none else "no limit" }}).
+    </p>
+    <textarea name="comment" rows="2" placeholder="Comment (required if rejecting)"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></textarea>
+    <div class="mt-3 flex gap-3">
+      <button name="decision" value="approved"
+              class="px-4 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">✓ Approve</button>
+      <button name="decision" value="rejected"
+              class="px-4 py-2 rounded-lg bg-white border border-rose-300 text-rose-700 hover:bg-rose-50">✗ Reject</button>
+    </div>
+  </form>
+  {% else %}
+  <div class="mb-6 rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-600">
+    Waiting for <strong>{{ current_step.approver_name }}</strong> ({{ current_step.approver_role }}).
+    Switch to them in "Acting as" to approve.
+  </div>
+  {% endif %}
+{% endif %}
+
 <div class="grid gap-6 md:grid-cols-3">
   <section class="md:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
     <h2 class="font-semibold mb-4">Details</h2>

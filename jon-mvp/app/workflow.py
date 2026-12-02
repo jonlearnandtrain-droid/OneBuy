@@ -255,13 +255,44 @@ def decide(request_id, user_id, decision, comment=""):
     return new_status
 
 
-def list_requests():
+_LIST_SQL = """SELECT r.*, u.name AS requester_name
+               FROM requests r JOIN users u ON u.id = r.requester_id"""
+
+
+def list_requests(requester_id=None):
+    with get_conn() as conn:
+        if requester_id is None:
+            return conn.execute(_LIST_SQL + " ORDER BY r.id DESC").fetchall()
+        return conn.execute(
+            _LIST_SQL + " WHERE r.requester_id = ? ORDER BY r.id DESC",
+            (requester_id,),
+        ).fetchall()
+
+
+def waiting_for(user_id):
+    """Requests where it's this user's turn to act.
+
+    Step 5: approvals only. Step 6 adds procurement, goods-in and requester tasks.
+    """
     with get_conn() as conn:
         return conn.execute(
-            """SELECT r.*, u.name AS requester_name
-               FROM requests r JOIN users u ON u.id = r.requester_id
-               ORDER BY r.id DESC"""
+            _LIST_SQL + """
+            JOIN approvals a ON a.request_id = r.id
+            WHERE a.approver_id = ? AND a.decision = 'pending'
+              AND a.step_order = (SELECT MIN(step_order) FROM approvals
+                                  WHERE request_id = r.id AND decision = 'pending')
+              AND r.status != ?
+            ORDER BY r.id""",
+            (user_id, REJECTED),
         ).fetchall()
+
+
+def current_approval(approvals):
+    """The first pending approval step, or None."""
+    for a in approvals:
+        if a["decision"] == "pending":
+            return a
+    return None
 
 
 def get_request(request_id):
