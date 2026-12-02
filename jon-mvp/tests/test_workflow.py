@@ -288,6 +288,21 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(route, ["Pat Principal", "Chris Chief", "Leo Finance"])
         self.assertEqual(len(route), len(set(route)))
 
+    # ----- sample data -----
+
+    def test_sample_data_loads_at_expected_stages(self):
+        from app import sample_data
+        self.assertEqual(sample_data.load_sample_data(), 8)
+        statuses = [r["status"] for r in reversed(workflow.list_requests())]
+        self.assertEqual(statuses, [
+            workflow.AWAITING_LINE_MANAGER, workflow.APPROVED_SELF_PURCHASE,
+            workflow.DELIVERED, workflow.REJECTED, workflow.AWAITING_BUSINESS_UNIT,
+            workflow.AWAITING_FINANCE, workflow.AWAITING_ORDER, workflow.ORDERED,
+        ])
+        # Loading twice gives the same set again (it replaces, not adds)
+        sample_data.load_sample_data()
+        self.assertEqual(len(workflow.list_requests()), 8)
+
     # ----- R9: PO details -----
 
     def test_po_details_are_saved(self):

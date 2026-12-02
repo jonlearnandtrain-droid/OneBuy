@@ -6,7 +6,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import config, db, notifier, workflow
+from app import config, db, notifier, sample_data, workflow
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -225,6 +225,15 @@ def reset_demo(request: Request):
     """Demo only: wipe all requests so the demo starts from a clean slate."""
     db.reset_demo_data()
     notifier.LOG_PATH.write_text("", encoding="utf-8")
+    response = RedirectResponse("/", status_code=303)
+    response.delete_cookie(USER_COOKIE)  # back to Alex Engineer
+    return response
+
+
+@app.post("/setup/sample")
+def load_sample(request: Request):
+    """Demo only: replace all requests with a realistic sample set."""
+    sample_data.load_sample_data()
     response = RedirectResponse("/", status_code=303)
     response.delete_cookie(USER_COOKIE)  # back to Alex Engineer
     return response

@@ -45,6 +45,17 @@
   </section>
 </div>
 
+<form method="post" action="/setup/sample"
+      onsubmit="return confirm('Replace ALL requests with the sample set?');"
+      class="mt-6 bg-white rounded-xl shadow-sm border border-indigo-200 p-6 flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <h2 class="font-semibold">Load sample data</h2>
+    <p class="text-sm text-slate-500">Replaces all requests with 8 realistic examples at different stages: waiting for approval,
+      approved, ordered, delivered and rejected. Good for demos.</p>
+  </div>
+  <button class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Load sample data</button>
+</form>
+
 <form method="post" action="/setup/reset"
       onsubmit="return confirm('Delete ALL requests, timelines and notifications? Demo users and limits are kept.');"
       class="mt-6 bg-white rounded-xl shadow-sm border border-rose-200 p-6 flex flex-wrap items-center justify-between gap-3">
