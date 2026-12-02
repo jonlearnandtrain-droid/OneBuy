@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Notifications · OneBuy{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-1">Notifications</h1>
+<p class="text-slate-500 text-sm mb-6">
+  Simulated emails for {{ me.name }}. Each one is also written to <code>notifications.log</code>.
+</p>
+
+{% if notifications %}
+<ul class="bg-white rounded-xl shadow-sm border border-slate-200 divide-y divide-slate-100">
+  {% for n in notifications %}
+  <li class="px-5 py-3 flex gap-3 {% if not n.read %}bg-indigo-50{% endif %}">
+    <span class="mt-1.5 w-2 h-2 shrink-0 rounded-full {% if not n.read %}bg-indigo-600{% else %}bg-transparent{% endif %}"></span>
+    <div class="text-sm">
+      <a href="/requests/{{ n.request_id }}" class="hover:underline">{{ n.message }}</a>
+      <div class="text-slate-500 text-xs mt-0.5">{{ n.created_at[:16] }}</div>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="bg-white rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No notifications yet.</div>
+{% endif %}
+{% endblock %}

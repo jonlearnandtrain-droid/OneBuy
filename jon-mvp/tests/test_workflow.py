@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app import db, workflow
+from app import db, notifier, workflow
 from app.workflow import BUSINESS_UNIT, FINANCE, LINE_MANAGER, plan_route
 
 
@@ -71,6 +71,9 @@ class DecisionTests(unittest.TestCase):
         self.db_path = Path(path)
         self.original_path = db.DB_PATH
         db.DB_PATH = self.db_path
+        self.original_log = notifier.LOG_PATH
+        self.log_path = self.db_path.with_suffix(".log")
+        notifier.LOG_PATH = self.log_path
         db.init_db()
         with db.get_conn() as conn:
             self.users = {r["name"]: r["id"]
@@ -78,7 +81,16 @@ class DecisionTests(unittest.TestCase):
 
     def tearDown(self):
         db.DB_PATH = self.original_path
+        notifier.LOG_PATH = self.original_log
         self.db_path.unlink()
+        if self.log_path.exists():
+            self.log_path.unlink()
+
+    def inbox(self, name):
+        with db.get_conn() as conn:
+            return [r["message"] for r in conn.execute(
+                "SELECT message FROM notifications WHERE to_user_id = ? ORDER BY id",
+                (self.users[name],))]
 
     def raise_request(self, price, qty=1):
         return workflow.create_request(self.users["Alex Engineer"], {
@@ -160,6 +172,24 @@ class DecisionTests(unittest.TestCase):
         waiting = workflow.waiting_for(self.users["Priya Procurement"])
         self.assertEqual([r["id"] for r in waiting], [rid])
         self.assertEqual(workflow.waiting_for(self.users["Gus Goods-in"]), [])
+
+    # ----- notifications (step 7) -----
+
+    def test_each_next_person_is_notified(self):
+        rid = self.raise_request(150_000, 2)
+        self.assertEqual(len(self.inbox("Sam Senior")), 1)
+        self.assertEqual(self.inbox("Chris Chief"), [])  # not their turn yet
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        self.assertIn("approval is needed", self.inbox("Chris Chief")[0])
+        workflow.decide(rid, self.users["Chris Chief"], "approved")
+        workflow.decide(rid, self.users["Leo Finance"], "approved")
+        self.assertIn("place the order", self.inbox("Priya Procurement")[0])
+        self.assertIn("OB-0001", self.log_path.read_text())
+
+    def test_rejection_tells_requester_the_reason(self):
+        rid = self.raise_request(5_000)
+        workflow.decide(rid, self.users["Sam Senior"], "rejected", "Use existing stock")
+        self.assertIn("Use existing stock", self.inbox("Alex Engineer")[-1])
 
 
 if __name__ == "__main__":

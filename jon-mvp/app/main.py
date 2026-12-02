@@ -64,7 +64,12 @@ def current_user(request: Request):
 
 def render(request: Request, template, context=None, status_code=200):
     """Render a page, adding the user list and current user for the top bar."""
-    ctx = {"request": request, "users": db.list_users(), "me": current_user(request)}
+    me = current_user(request)
+    with db.get_conn() as conn:
+        unread = conn.execute(
+            "SELECT COUNT(*) FROM notifications WHERE to_user_id = ? AND read = 0",
+            (me["id"],)).fetchone()[0]
+    ctx = {"request": request, "users": db.list_users(), "me": me, "unread": unread}
     ctx.update(context or {})
     return templates.TemplateResponse(template, ctx, status_code=status_code)
 
@@ -154,6 +159,20 @@ def advance(request: Request, request_id: int,
     except workflow.WorkflowError as e:
         return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
     return RedirectResponse(url, status_code=303)
+
+
+@app.get("/notifications")
+def notifications_page(request: Request):
+    me = current_user(request)
+    with db.get_conn() as conn:
+        rows = conn.execute(
+            """SELECT * FROM notifications WHERE to_user_id = ?
+               ORDER BY id DESC""", (me["id"],)).fetchall()
+    response = render(request, "notifications.html", {"notifications": rows})
+    with db.get_conn() as conn:  # mark as read after showing them
+        conn.execute("UPDATE notifications SET read = 1 WHERE to_user_id = ?",
+                     (me["id"],))
+    return response
 
 
 @app.get("/setup")

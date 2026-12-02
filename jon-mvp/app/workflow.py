@@ -9,7 +9,7 @@ Then: procurement (£1,000 and above) or self-purchase (under £1,000).
 """
 from decimal import Decimal, InvalidOperation
 
-from app import config
+from app import config, notifier
 from app.db import get_conn
 
 # Statuses
@@ -177,7 +177,50 @@ def create_request(requester_id, form):
                VALUES (?, ?, 'Request raised', ?)""",
             (request_id, requester_id, AWAITING_LINE_MANAGER),
         )
+        _announce(conn, request_id, AWAITING_LINE_MANAGER)
     return request_id
+
+
+def _users_with_role(conn, role):
+    return [r["id"] for r in conn.execute(
+        "SELECT id FROM users WHERE role_title = ? ORDER BY id", (role,))]
+
+
+def _announce(conn, request_id, status, comment=""):
+    """Notify whoever needs to know that a request has reached a new status."""
+    req = conn.execute("SELECT * FROM requests WHERE id = ?",
+                       (request_id,)).fetchone()
+    subject = "{} {} (£{:,.2f})".format(
+        req["reference"], req["item_name"], req["total_pence"] / 100)
+    requester = [req["requester_id"]]
+
+    if status in STEP_STATUS.values():
+        step = conn.execute(
+            """SELECT * FROM approvals WHERE request_id = ? AND decision = 'pending'
+               ORDER BY step_order LIMIT 1""", (request_id,)).fetchone()
+        notifier.notify(conn, request_id, [step["approver_id"]], subject,
+                        "Your approval is needed ({} step).".format(
+                            STEP_LABELS[step["step_type"]].lower()))
+    elif status == REJECTED:
+        notifier.notify(conn, request_id, requester, subject,
+                        "Your request was rejected. Reason: {}".format(comment))
+    elif status == AWAITING_ORDER:
+        notifier.notify(conn, request_id, _users_with_role(conn, "Procurement"),
+                        subject, "Fully approved. Please place the order.")
+        notifier.notify(conn, request_id, requester, subject,
+                        "Your request is fully approved and has gone to procurement.")
+    elif status == APPROVED_SELF_PURCHASE:
+        notifier.notify(conn, request_id, requester, subject,
+                        "Approved. You can now buy it yourself, then mark it as bought.")
+    elif status == ORDERED:
+        notifier.notify(conn, request_id, _users_with_role(conn, "Goods-in"),
+                        subject, "Ordered (supplier ref {}). Please book it in when it arrives."
+                        .format(req["supplier_ref"]))
+        notifier.notify(conn, request_id, requester, subject,
+                        "Your item has been ordered.")
+    elif status == RECEIVED_AT_OFFICE:
+        notifier.notify(conn, request_id, requester, subject,
+                        "Your item has arrived at the office. Please confirm when you have it.")
 
 
 def _first_user_with_role(conn, role):
@@ -252,6 +295,7 @@ def decide(request_id, user_id, decision, comment=""):
                    to_status, note) VALUES (?, ?, ?, ?, ?, ?)""",
             (request_id, user_id, action, req["status"], new_status, comment),
         )
+        _announce(conn, request_id, new_status, comment)
     return new_status
 
 
@@ -323,6 +367,7 @@ def advance(request_id, user_id, note="", supplier_ref=""):
             (request_id, user_id, action["next_status"], req["status"],
              action["next_status"], note),
         )
+        _announce(conn, request_id, action["next_status"])
     return action["next_status"]
 
 
