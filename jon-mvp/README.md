@@ -108,6 +108,7 @@ All limits are in [`app/config.py`](app/config.py).
 | `tests/test_login.py` | 14 tests for signing in, sessions and form protection |
 | `tests/test_access.py` | 8 tests for who can see which requests |
 | `ACCESSIBILITY.md` | What was checked for accessibility, what was fixed and what's left |
+| `NCSC-REVIEW.md` | The app checked against the NCSC Secure design principles, with a prioritised fix list |
 | `SECURITY.md` | Security review results, the fix, and what must happen before real use |
 
 ## Known limits (MVP)

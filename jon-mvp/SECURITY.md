@@ -99,6 +99,9 @@ weakness (OWASP Top 10, number 1). Now:
 reporting line), and finance partners see every cost centre. Both are
 decisions to confirm with the business.
 
+A design review against the NCSC Secure design principles, with a
+prioritised fix list, is in [NCSC-REVIEW.md](NCSC-REVIEW.md).
+
 ## Before any real use (deployment blockers)
 
 1. ~~Real login~~ ✅ and ~~CSRF protection~~ ✅ (above). Better still: the
