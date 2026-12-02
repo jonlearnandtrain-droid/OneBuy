@@ -6,7 +6,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import attachments, config, db, notifier, sample_data, workflow
+from app import attachments, config, db, metrics, notifier, sample_data, workflow
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -289,6 +289,13 @@ def export_csv(request: Request, scope: str = "mine"):
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="{}"'.format(filename)},
     )
+
+
+@app.get("/metrics")
+def metrics_page(request: Request):
+    """R13: what's being bought (everyone can see it in this demo)."""
+    return render(request, "metrics.html", {"m": metrics.summary(),
+                                            "days_text": metrics.days_text})
 
 
 @app.get("/notifications")

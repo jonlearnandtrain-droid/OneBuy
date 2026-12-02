@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app import attachments, config, db, notifier, workflow
+from app import attachments, config, db, metrics, notifier, workflow
 from app.workflow import BUSINESS_UNIT, FINANCE, LINE_MANAGER, plan_route
 
 
@@ -578,6 +578,73 @@ class DecisionTests(unittest.TestCase):
         # Loading twice gives the same set again (it replaces, not adds)
         sample_data.load_sample_data()
         self.assertEqual(len(workflow.list_requests()), 9)
+
+    def test_sample_data_is_spread_over_past_months(self):
+        from app import sample_data
+        sample_data.load_sample_data()
+        req, approvals, events = workflow.get_request(3)  # delivered sample
+        self.assertLess(req["created_at"], events[-1]["at"])
+        self.assertEqual([e["at"] for e in events], sorted(e["at"] for e in events))
+        self.assertGreater(len(metrics.summary()["by_month"]), 1)
+
+    # ----- R13: metrics -----
+
+    def approve_fully(self, rid):
+        for a in workflow.get_request(rid)[1]:
+            workflow.decide(rid, a["approver_id"], "approved")
+
+    def test_metrics_empty(self):
+        m = metrics.summary()
+        self.assertEqual((m["total_requests"], m["committed_pence"]), (0, 0))
+        self.assertIsNone(m["avg_days_to_approve"])
+        self.assertEqual(m["by_month"], [])
+
+    def test_metrics_split_approved_waiting_and_rejected(self):
+        self.approve_fully(self.raise_request(1_000))           # £1,200 approved
+        self.raise_request(500)                                 # £600 waiting
+        rejected = self.raise_request(2_000)
+        workflow.decide(rejected, self.users["Sam Senior"], "rejected", "No budget")
+        m = metrics.summary()
+        self.assertEqual((m["committed_count"], m["committed_pence"]), (1, pounds(1_200)))
+        self.assertEqual((m["in_approval_count"], m["in_approval_pence"]), (1, pounds(600)))
+        self.assertEqual(m["rejected_count"], 1)
+        self.assertEqual([b["label"] for b in m["by_status"]],
+                         [workflow.AWAITING_LINE_MANAGER, workflow.AWAITING_ORDER,
+                          workflow.REJECTED])
+
+    def test_metrics_line_types_and_top_items_are_ex_vat(self):
+        self.raise_request(0, lines=[
+            {"line_type": "Hardware", "item_name": "Switch", "unit_price": "1000", "quantity": "2"},
+            {"line_type": "Services", "item_name": "Install", "unit_price": "500", "quantity": "1"},
+        ])
+        m = metrics.summary()
+        self.assertEqual([(b["label"], b["pence"], b["count"]) for b in m["by_line_type"]],
+                         [("Hardware", pounds(2_000), 2), ("Services", pounds(500), 1)])
+        self.assertEqual(m["top_items"][0]["label"], "Switch")
+        self.assertEqual(m["by_line_type"][0]["pct"], 100)
+        self.assertEqual(m["by_line_type"][1]["pct"], 25)
+
+    def test_metrics_rejected_lines_are_left_out(self):
+        rid = self.raise_request(2_000)
+        workflow.decide(rid, self.users["Sam Senior"], "rejected", "No")
+        self.assertEqual(metrics.summary()["by_line_type"], [])
+
+    def test_metrics_average_time_to_approve(self):
+        rid = self.raise_request(1_000)
+        self.approve_fully(rid)
+        with db.get_conn() as conn:  # pretend it was raised 2 days before approval
+            conn.execute("UPDATE requests SET created_at = datetime(created_at, '-2 days')")
+        self.assertAlmostEqual(metrics.summary()["avg_days_to_approve"], 2, places=2)
+
+    def test_metrics_months_include_empty_ones(self):
+        self.assertEqual(metrics._month_range(["2026-11", "2027-01"]),
+                         ["2026-11", "2026-12", "2027-01"])
+
+    def test_days_text(self):
+        self.assertEqual(metrics.days_text(None), "–")
+        self.assertEqual(metrics.days_text(0.01), "under 1 hour")
+        self.assertEqual(metrics.days_text(0.5), "12 hours")
+        self.assertEqual(metrics.days_text(3.25), "3.2 days")
 
     # ----- R9: PO details -----
 

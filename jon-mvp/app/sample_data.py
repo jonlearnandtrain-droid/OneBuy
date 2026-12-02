@@ -3,6 +3,8 @@
 Everything is created through the normal workflow rules (create, approve,
 order...), so approval routes, timelines and notifications are all genuine.
 """
+from datetime import datetime, timedelta
+
 from app import db, notifier, workflow
 
 
@@ -121,6 +123,31 @@ SAMPLES = [
 ]
 
 
+# R13: so the metrics page has realistic timings and months, each sample is
+# dated in the past: raised this many days ago, in the same order as SAMPLES...
+DAYS_AGO = [3, 12, 70, 40, 6, 9, 18, 25, 5]
+# ...and each step takes this long (in days) after the one before.
+STEP_DAYS = {"approve": 1.5, "reject": 2, "return": 1, "order": 1, "receive": 6,
+             "deliver": 1, "bought": 2}
+
+_STAMPS = [("requests", "created_at", "id"), ("events", "at", "request_id"),
+           ("approvals", "decided_at", "request_id"),
+           ("attachments", "uploaded_at", "request_id"),
+           ("notifications", "created_at", "request_id")]
+
+
+def _backdate(request_id, when):
+    """Give everything that just happened to this request the time `when`.
+
+    Only rows still carrying today's real time are changed: rows already
+    backdated are earlier than `when`, real ones are later."""
+    stamp = when.strftime("%Y-%m-%d %H:%M:%S")
+    with db.get_conn() as conn:
+        for table, column, key in _STAMPS:
+            conn.execute("UPDATE {0} SET {1} = ? WHERE {2} = ? AND {1} > ?".format(
+                table, column, key), (stamp, request_id, stamp))
+
+
 def load_sample_data():
     """Clear all requests, then create the sample set. Returns how many."""
     db.reset_demo_data()
@@ -128,7 +155,9 @@ def load_sample_data():
     with db.get_conn() as conn:
         users = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM users")}
 
-    for requester, title, cost_centre, justification, lines, steps in SAMPLES:
+    today = datetime.utcnow().replace(hour=9, minute=0, second=0, microsecond=0)
+    for n, (requester, title, cost_centre, justification, lines, steps) in enumerate(SAMPLES):
+        when = today - timedelta(days=DAYS_AGO[n], hours=-n)
         files = []
         if title in QUOTES:
             filename, supplier = QUOTES[title]
@@ -137,8 +166,10 @@ def load_sample_data():
             users[requester],
             {"title": title, "cost_centre": cost_centre, "justification": justification},
             lines, files)
+        _backdate(rid, when)
         for step in steps:
             kind, who = step[0], users[step[1]]
+            when += timedelta(days=STEP_DAYS[kind])
             if kind == "approve":
                 workflow.decide(rid, who, "approved")
             elif kind == "reject":
@@ -154,4 +185,5 @@ def load_sample_data():
                     (filename, _quote_pdf(supplier, lines, "DELIVERY NOTE"))])
             else:  # receive, deliver, bought
                 workflow.advance(rid, who)
+            _backdate(rid, when)  # after every step
     return len(SAMPLES)

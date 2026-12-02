@@ -33,7 +33,7 @@ Priorities marked *(suggested)* are Claude's suggestions for Jon to confirm.
 | R10 | Show prices ex VAT, VAT and total | ✅ Done | M ⚠️ |
 | R11 | Auto-fill lines from a quote (AI) | ⏸️ On hold: needs paid API access | XL |
 | R12 | Look and feel inspired by u.cisco.com | Could *(suggested)* | M |
-| R13 | Metrics page: what's being bought | Could *(suggested)* | M |
+| R13 | Metrics page: what's being bought | ✅ Done | M |
 | R14 | Spot possible fraud, alert Deputy Director | Could *(suggested)* | L |
 
 ---
@@ -369,14 +369,17 @@ As a manager or finance, I want a page showing what's being purchased, so
 that I can see spending patterns at a glance.
 
 **Acceptance criteria (draft)**
-- [ ] Totals: number of requests and total spend, by status.
-- [ ] Spend by cost centre, by line type (needs R1) and by month.
-- [ ] Average time from raised to approved, and from approved to delivered.
-- [ ] Top requested items or suppliers.
+- [x] Totals: number of requests and total spend, by status.
+- [x] Spend by cost centre, by line type (needs R1) and by month.
+- [x] Average time from raised to approved, and from approved to delivered.
+- [x] Top requested items or suppliers.
 
 **Questions**
-- Who should see it: everyone, or only managers and finance?
-- Which 3–4 numbers matter most to you?
+- Who should see it: everyone, or only managers and finance? *Built as
+  everyone (there's no real login yet). To be confirmed.*
+- Which 3–4 numbers matter most to you? *Built with: approved spend, value
+  waiting for approval, average time to approve, average time to deliver.
+  To be confirmed.*
 
 **Priority:** Could *(suggested)* · **Size:** M
 
@@ -466,3 +469,4 @@ session gets summarised.
 | 2 Dec, afternoon | **Built R7 (attach supplier quote).** Optional; PDF, PNG, JPG, Word or Excel; up to 10 MB each and 5 per request (in `config.py`). The file's contents are checked, not just its name; files are stored under random names in `uploads/` (ignored by Git) and always downloaded, never opened as a web page. Quotes can be added or removed when editing a sent-back request. Two samples have a quote. Still to do for secure-by-design: virus scanning. 54 tests passing. |
 | 2 Dec, afternoon | **R11 paused (Jon).** Buildable, but needs paid Claude API access (Pro subscription doesn't cover the API; about 1–3p per quote) and data approval for real quotes. Moved the regroup to 15:30. |
 | 2 Dec, afternoon | **Built R8 (receipts and delivery notes).** A receipt is required to mark a self-purchase as bought; a delivery note is optional when confirming delivery. Same file checks as R7; up to 5 files of each kind. The request page now lists all files with a label (quote, receipt, delivery note), who added them and when. Delivered sample OB-0003 has a delivery note. 61 tests passing. |
+| 2 Dec, afternoon | **Built R13 (metrics page).** New Metrics link: approved spend, value waiting for approval, average time to approve and to deliver; charts by status, month, cost centre, line type, top items and suppliers. Request totals inc VAT; line figures ex VAT (VAT is only worked out per request). Sample data is now spread over the past few months so the charts and timings look realistic. 69 tests passing. |

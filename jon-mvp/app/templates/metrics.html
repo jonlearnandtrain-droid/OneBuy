@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block content %}
+{# R13: what's being bought. One hue (indigo) for every bar: each chart is a
+   single series, so colour only shows size, and the numbers are always written. #}
+
+{% macro tile(label, value, sub) %}
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+  <div class="text-sm text-slate-500">{{ label }}</div>
+  <div class="text-2xl font-semibold tabular-nums mt-1">{{ value }}</div>
+  <div class="text-xs text-slate-500 mt-1">{{ sub }}</div>
+</div>
+{% endmacro %}
+
+{% macro bar_list(title, note, bars, count_word, empty) %}
+<section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+  <h2 class="font-semibold">{{ title }}</h2>
+  <p class="text-xs text-slate-500 mb-4">{{ note }}</p>
+  {% if bars %}
+  <ul class="space-y-3">
+    {% for b in bars %}
+    <li class="group" title="{{ b.label }}: {{ b.pence | pence }} ({{ b.count }} {{ count_word if b.count != 1 else count_word[:-1] }})">
+      <div class="flex justify-between gap-3 text-sm">
+        <span class="truncate">{{ b.label }}</span>
+        <span class="tabular-nums whitespace-nowrap"><span class="font-medium">{{ b.pence | pence }}</span>
+          <span class="text-slate-500">· {{ b.count }} {{ count_word if b.count != 1 else count_word[:-1] }}</span></span>
+      </div>
+      <div class="mt-1 h-2.5 rounded bg-slate-100">
+        <div class="h-2.5 rounded bg-indigo-500 group-hover:bg-indigo-700" style="width: {{ ([b.pct, 1] | max) if b.pence else 0 }}%"></div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-sm text-slate-500">{{ empty }}</p>
+  {% endif %}
+</section>
+{% endmacro %}
+
+<div class="flex flex-wrap items-end justify-between gap-3 mb-6">
+  <div>
+    <h1 class="text-2xl font-semibold">Metrics</h1>
+    <p class="text-sm text-slate-500">What's being bought, where the money goes and how long it takes.
+      Request totals include VAT; item and line type figures are ex VAT.</p>
+  </div>
+</div>
+
+{% if m.total_requests == 0 %}
+<div class="bg-white rounded-xl border border-slate-200 p-6 text-slate-600">
+  No requests yet. Raise one, or load the sample data on the <a href="/setup" class="text-indigo-700 underline">Setup</a> page.
+</div>
+{% else %}
+
+<div class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+  {{ tile("Approved spend", m.committed_pence | pence,
+          "{} request{} fully approved".format(m.committed_count, "" if m.committed_count == 1 else "s")) }}
+  {{ tile("Waiting for approval", m.in_approval_pence | pence,
+          "{} request{} in progress".format(m.in_approval_count, "" if m.in_approval_count == 1 else "s")) }}
+  {{ tile("Average time to approve", days_text(m.avg_days_to_approve),
+          "from raised to fully approved ({} request{})".format(m.approved_sample, "" if m.approved_sample == 1 else "s")) }}
+  {{ tile("Average time to deliver", days_text(m.avg_days_to_deliver),
+          "from approved to delivered or bought ({} request{})".format(m.delivered_sample, "" if m.delivered_sample == 1 else "s")) }}
+</div>
+
+<div class="grid gap-6 lg:grid-cols-2">
+  {{ bar_list("Requests by status", "All {} requests, inc VAT. {} rejected.".format(m.total_requests, m.rejected_count),
+              m.by_status, "requests", "") }}
+
+  <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+    <h2 class="font-semibold">Approved spend by month</h2>
+    <p class="text-xs text-slate-500 mb-4">Month the request was raised, inc VAT.</p>
+    {% if m.by_month %}
+    <div class="flex items-end gap-3 h-44 border-b border-slate-200">
+      {% for b in m.by_month %}
+      <div class="group flex-1 h-full flex flex-col justify-end items-center" title="{{ b.label }}: {{ b.pence | pence }} ({{ b.count }} requests)">
+        <span class="text-xs tabular-nums text-slate-700 mb-1 whitespace-nowrap">{{ b.pence | pence }}</span>
+        <div class="w-full max-w-[3rem] rounded-t bg-indigo-500 group-hover:bg-indigo-700" style="height: {{ (b.pct * 0.8) if b.pence else 0 }}%"></div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="flex gap-3 mt-1">
+      {% for b in m.by_month %}<div class="flex-1 text-center text-xs text-slate-500">{{ b.label }}</div>{% endfor %}
+    </div>
+    {% else %}
+    <p class="text-sm text-slate-500">Nothing approved yet.</p>
+    {% endif %}
+  </section>
+
+  {{ bar_list("Approved spend by cost centre", "Fully approved requests, inc VAT.",
+              m.by_cost_centre, "requests", "Nothing approved yet.") }}
+  {{ bar_list("Spend by line type", "All lines except rejected requests, ex VAT.",
+              m.by_line_type, "units", "No lines yet.") }}
+  {{ bar_list("Top 5 items", "By value, all lines except rejected requests, ex VAT.",
+              m.top_items, "units", "No lines yet.") }}
+  {{ bar_list("Top suppliers", "Ordered by procurement, inc VAT.",
+              m.top_suppliers, "orders", "No orders with a supplier name yet.") }}
+</div>
+{% endif %}
+{% endblock %}
