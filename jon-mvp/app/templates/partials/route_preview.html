@@ -1,0 +1,31 @@
+{# R4: live approval route preview, swapped in by htmx on the new request form #}
+<div class="text-sm">
+  <div class="font-medium text-slate-700 mb-2">Who will need to approve this</div>
+  {% if p.error %}
+    <p class="text-rose-700">{{ p.error }}</p>
+  {% elif not p.steps %}
+    <p class="text-slate-500">Add a price and quantity to see the approval route.</p>
+  {% else %}
+    <ol class="flex flex-wrap items-center gap-2">
+      {% for label, name, role in p.steps %}
+      <li class="flex items-center gap-2">
+        <span class="rounded-lg border border-indigo-200 bg-white px-3 py-1.5">
+          <span class="block text-xs text-slate-500">{{ loop.index }}. {{ label }}</span>
+          <span class="font-medium">{{ name }}</span>
+          <span class="text-xs text-slate-500">· {{ role }}</span>
+        </span>
+        <span class="text-slate-400">→</span>
+      </li>
+      {% endfor %}
+      <li>
+        <span class="rounded-lg px-3 py-1.5 inline-block {% if p.route == 'self' %}bg-sky-100 text-sky-900{% else %}bg-emerald-100 text-emerald-900{% endif %}">
+          {% if p.route == "self" %}You buy it yourself{% else %}Procurement orders it{% endif %}
+        </span>
+      </li>
+    </ol>
+    <p class="mt-2 text-xs text-slate-500">
+      {% if p.route == "self" %}Under £{{ "{:,}".format(threshold) }}, so it doesn't go through procurement.{% else %}£{{ "{:,}".format(threshold) }} or more, so procurement places the order.{% endif %}
+      {% if p.steps | length == 3 %}An extra business unit approver is needed because the total is above your line manager's limit.{% endif %}
+    </p>
+  {% endif %}
+</div>

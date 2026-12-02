@@ -288,6 +288,30 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(route, ["Pat Principal", "Chris Chief", "Leo Finance"])
         self.assertEqual(len(route), len(set(route)))
 
+    # ----- R4: live route preview -----
+
+    def test_preview_matches_real_route_and_saves_nothing(self):
+        line = lambda p, q: {"unit_price": str(p), "quantity": str(q)}
+        p = workflow.preview_route(self.users["Alex Engineer"], [line(150_000, 2)])
+        self.assertEqual([s[1] for s in p["steps"]],
+                         ["Sam Senior", "Chris Chief", "Leo Finance"])
+        self.assertEqual(p["route"], "procurement")
+        self.assertEqual(workflow.list_requests(), [])  # nothing saved
+
+    def test_preview_ignores_half_typed_lines(self):
+        p = workflow.preview_route(self.users["Alex Engineer"], [
+            {"unit_price": "375", "quantity": "2"},
+            {"unit_price": "12.", "quantity": ""},      # still typing
+            {"unit_price": "abc", "quantity": "1"},
+        ])
+        self.assertEqual(p["total_pence"], pounds(750))
+        self.assertEqual(p["route"], "self")
+        self.assertEqual(len(p["steps"]), 2)
+
+    def test_preview_empty_form_has_no_steps(self):
+        p = workflow.preview_route(self.users["Alex Engineer"], [{"unit_price": "", "quantity": "1"}])
+        self.assertEqual(p["steps"], [])
+
     # ----- sample data -----
 
     def test_sample_data_loads_at_expected_stages(self):

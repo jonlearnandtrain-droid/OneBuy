@@ -209,6 +209,36 @@ def resolve_route(conn, requester_id, total_pence):
     return steps
 
 
+def preview_route(requester_id, lines):
+    """R4: who would approve these lines, without saving anything.
+
+    Lines that aren't filled in properly yet are ignored, so the preview
+    works while the form is half-typed.
+    Returns a dict: total_pence, route ('self'/'procurement'),
+    steps [(label, approver name, role)], error (or None).
+    """
+    total = 0
+    for line in lines:
+        try:
+            total += parse_price_to_pence(line.get("unit_price")) * \
+                parse_quantity(line.get("quantity"))
+        except ValidationError:
+            continue
+    result = {"total_pence": total, "route": route_for(total), "steps": [],
+              "error": None}
+    if total == 0:
+        return result
+    try:
+        with get_conn() as conn:
+            for step_type, role, _limit, user_id in resolve_route(conn, requester_id, total):
+                name = conn.execute("SELECT name FROM users WHERE id = ?",
+                                    (user_id,)).fetchone()["name"]
+                result["steps"].append((STEP_LABELS[step_type], name, role))
+    except (ValidationError, WorkflowError) as e:
+        result["error"] = str(e)
+    return result
+
+
 def create_request(requester_id, header, lines):
     """Validate and save a new request with its lines. Returns the new request id.
 

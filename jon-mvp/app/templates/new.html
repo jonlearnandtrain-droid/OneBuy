@@ -53,7 +53,7 @@
 <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
 {% endif %}
 
-<form method="post" action="/requests" class="space-y-6">
+<form id="request-form" method="post" action="/requests" class="space-y-6">
 
   <!-- 1. About the request -->
   <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
@@ -97,6 +97,12 @@
         <a href="/" class="px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-50">Cancel</a>
         <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Submit request</button>
       </div>
+    </div>
+    <!-- R4: live approval route, refreshed as you type -->
+    <div id="route-preview" class="mt-4 rounded-lg bg-indigo-50 border border-indigo-100 p-4"
+         hx-post="/requests/preview" hx-include="#request-form"
+         hx-trigger="load, input from:#request-form delay:400ms, linechange from:body">
+      <span class="text-sm text-slate-500">Working out the approval route…</span>
     </div>
   </section>
 </form>
@@ -142,6 +148,8 @@
       if (e.target.classList.contains("remove-line")) {
         e.target.closest(".line").remove();
         refresh();
+        // Tell the route preview a line has gone (removing doesn't fire "input")
+        document.body.dispatchEvent(new Event("linechange"));
       }
     });
     linesEl.addEventListener("input", refresh);

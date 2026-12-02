@@ -123,15 +123,30 @@ def new_request_form(request: Request):
     return new_form(request)
 
 
+def lines_from_form(form):
+    """Each line's fields arrive as lists in the same order, e.g. item_name=[a, b]."""
+    columns = {f: form.getlist(f) for f in LINE_FIELDS}
+    count = max(len(v) for v in columns.values())
+    return [{f: (columns[f][i] if i < len(columns[f]) else "") for f in LINE_FIELDS}
+            for i in range(count)]
+
+
+@app.post("/requests/preview")
+async def preview_route(request: Request):
+    """R4: the approval route panel, refreshed by htmx as the form is typed."""
+    form = await request.form()
+    preview = workflow.preview_route(current_user(request)["id"], lines_from_form(form))
+    return templates.TemplateResponse(
+        "partials/route_preview.html",
+        {"request": request, "p": preview,
+         "threshold": config.SELF_PURCHASE_THRESHOLD})
+
+
 @app.post("/requests")
 async def create_request(request: Request):
     form = await request.form()
     header = {k: form.get(k, "") for k in ("title", "cost_centre", "justification")}
-    # Each line's fields arrive as lists in the same order, e.g. item_name=[a, b]
-    columns = {f: form.getlist(f) for f in LINE_FIELDS}
-    count = max(len(v) for v in columns.values())
-    lines = [{f: (columns[f][i] if i < len(columns[f]) else "") for f in LINE_FIELDS}
-             for i in range(count)]
+    lines = lines_from_form(form)
     try:
         request_id = workflow.create_request(current_user(request)["id"], header, lines)
     except (workflow.ValidationError, workflow.WorkflowError) as e:
