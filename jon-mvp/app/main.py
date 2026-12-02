@@ -47,6 +47,7 @@ def status_colour(status):
 templates.env.filters["money"] = money
 templates.env.filters["pence"] = pence
 templates.env.filters["status_colour"] = status_colour
+templates.env.globals["vat_rate"] = config.VAT_RATE  # R10: shown on every page that needs it
 
 
 # ---------- "who am I" (demo only: no real login) ----------

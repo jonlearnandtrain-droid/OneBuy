@@ -192,7 +192,7 @@ class DecisionTests(unittest.TestCase):
         col = {name: i for i, name in enumerate(workflow.CSV_HEADERS)}
         self.assertEqual(rows[0], workflow.CSV_HEADERS)
         self.assertEqual([r[0] for r in rows[1:]], ["OB-0001", "OB-0002"])
-        self.assertEqual(rows[2][col["Request total (£)"]], "300000.00")
+        self.assertEqual(rows[2][col["Request total inc VAT (£)"]], "360000.00")
         self.assertIn("Sam Senior (Senior Engineer): pending", rows[2][col["Approvals"]])
 
     def test_csv_has_one_row_per_line(self):
@@ -206,8 +206,8 @@ class DecisionTests(unittest.TestCase):
         col = {name: i for i, name in enumerate(workflow.CSV_HEADERS)}
         self.assertEqual(len(rows), 3)  # header + 2 lines
         self.assertEqual([r[col["Item"]] for r in rows[1:]], ["Server", "Licence"])
-        self.assertEqual([r[col["Line total (£)"]] for r in rows[1:]], ["10000.00", "1000.00"])
-        self.assertEqual(rows[1][col["Request total (£)"]], "11000.00")
+        self.assertEqual([r[col["Line total ex VAT (£)"]] for r in rows[1:]], ["10000.00", "1000.00"])
+        self.assertEqual(rows[1][col["Request total inc VAT (£)"]], "13200.00")
 
     def test_csv_export_blocks_spreadsheet_formulas(self):
         import csv
@@ -224,9 +224,10 @@ class DecisionTests(unittest.TestCase):
         rid = self.raise_request(0, lines=[
             {"line_type": "Hardware", "item_name": "Server", "unit_price": "15000", "quantity": "4"},
             {"line_type": "Software", "item_name": "Licence", "unit_price": "1000", "quantity": "15"},
-        ])  # £60,000 + £15,000 = £75,000
+        ])  # £60,000 + £15,000 = £75,000 ex VAT, £90,000 inc VAT
         req = workflow.get_request(rid)[0]
-        self.assertEqual(req["total_pence"], pounds(75_000))
+        self.assertEqual(req["subtotal_pence"], pounds(75_000))
+        self.assertEqual(req["total_pence"], pounds(90_000))
         self.assertEqual(req["route"], "procurement")
         self.assertEqual(self.route(rid), ["Sam Senior", "Lee Lead", "Sian Finance"])
         self.assertEqual([l["item_name"] for l in workflow.get_lines(rid)],
@@ -311,12 +312,12 @@ class DecisionTests(unittest.TestCase):
         req, approvals, events = workflow.get_request(rid)
         self.assertEqual(req["status"], workflow.AWAITING_LINE_MANAGER)
         self.assertEqual(req["title"], "Test request v2")
-        self.assertEqual(req["total_pence"], pounds(4_000))
+        self.assertEqual(req["total_pence"], pounds(4_800))
         self.assertEqual([a["decision"] for a in approvals], ["pending", "pending"])
         actions = [e["action"] for e in events]
         self.assertIn("Finance partner sent back for changes", actions)
         self.assertEqual(actions[-1], "Resubmitted after changes")
-        self.assertIn("£5,000.00 to £4,000.00", events[-1]["note"])
+        self.assertIn("£6,000.00 to £4,800.00", events[-1]["note"])
         self.assertIn("approval is needed", self.inbox("Sam Senior")[-1])
 
     def test_resubmit_works_out_a_new_route(self):
@@ -354,13 +355,46 @@ class DecisionTests(unittest.TestCase):
             {"unit_price": "12.", "quantity": ""},      # still typing
             {"unit_price": "abc", "quantity": "1"},
         ])
-        self.assertEqual(p["total_pence"], pounds(750))
+        self.assertEqual(p["subtotal_pence"], pounds(750))
+        self.assertEqual(p["total_pence"], pounds(900))
         self.assertEqual(p["route"], "self")
         self.assertEqual(len(p["steps"]), 2)
 
     def test_preview_empty_form_has_no_steps(self):
         p = workflow.preview_route(self.users["Alex Engineer"], [{"unit_price": "", "quantity": "1"}])
         self.assertEqual(p["steps"], [])
+
+    # ----- R10: VAT -----
+
+    def test_vat_breakdown_rounds_to_nearest_penny(self):
+        self.assertEqual(workflow.vat_breakdown(pounds(100)), (pounds(20), pounds(120)))
+        self.assertEqual(workflow.vat_breakdown(2), (0, 2))   # 0.4p rounds down
+        self.assertEqual(workflow.vat_breakdown(3), (1, 4))   # 0.6p rounds up
+
+    def test_request_stores_subtotal_vat_and_total(self):
+        rid = self.raise_request(500, 2)
+        req = workflow.get_request(rid)[0]
+        self.assertEqual((req["subtotal_pence"], req["vat_pence"], req["total_pence"]),
+                         (pounds(1_000), pounds(200), pounds(1_200)))
+
+    def test_vat_can_push_request_over_self_purchase_threshold(self):
+        rid = self.raise_request(850)  # £1,020 inc VAT
+        self.assertEqual(workflow.get_request(rid)[0]["route"], "procurement")
+
+    def test_vat_can_push_request_over_line_manager_limit(self):
+        rid = self.raise_request(17_000)  # £20,400 inc VAT; Sam's limit is £20,000
+        self.assertEqual(self.route(rid), ["Sam Senior", "Lee Lead", "Sian Finance"])
+
+    def test_csv_includes_vat_columns(self):
+        import csv
+        import io
+        self.raise_request(1_000)
+        rows = list(csv.reader(io.StringIO(workflow.export_csv())))
+        col = {name: i for i, name in enumerate(workflow.CSV_HEADERS)}
+        self.assertEqual([rows[1][col[c]] for c in ("Request subtotal ex VAT (£)",
+                                                     "Request VAT (£)",
+                                                     "Request total inc VAT (£)")],
+                         ["1000.00", "200.00", "1200.00"])
 
     # ----- sample data -----
 

@@ -1,6 +1,6 @@
 {# R4: live approval route preview, swapped in by htmx on the new request form #}
 <div class="text-sm">
-  <div class="font-medium text-slate-700 mb-2">Who will need to approve this</div>
+  <div class="font-medium text-slate-700 mb-2">Who will need to approve this{% if p.total_pence %} <span class="font-normal text-slate-500">(based on {{ p.total_pence | pence }} inc VAT)</span>{% endif %}</div>
   {% if p.error %}
     <p class="text-rose-700">{{ p.error }}</p>
   {% elif not p.steps %}

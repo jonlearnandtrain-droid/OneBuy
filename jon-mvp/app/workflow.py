@@ -118,8 +118,17 @@ def parse_quantity(text):
     return qty
 
 
+def vat_breakdown(subtotal_pence):
+    """R10: (VAT, total inc VAT) for an ex-VAT subtotal, in pence.
+
+    VAT is rounded to the nearest penny (half a penny rounds up).
+    """
+    vat = (subtotal_pence * config.VAT_RATE + 50) // 100
+    return vat, subtotal_pence + vat
+
+
 def route_for(total_pence):
-    """'self' for purchases under the threshold, otherwise 'procurement'."""
+    """'self' for purchases under the threshold (inc VAT), otherwise 'procurement'."""
     threshold = config.pounds_to_pence(config.SELF_PURCHASE_THRESHOLD)
     return "self" if total_pence < threshold else "procurement"
 
@@ -215,18 +224,20 @@ def preview_route(requester_id, lines):
 
     Lines that aren't filled in properly yet are ignored, so the preview
     works while the form is half-typed.
-    Returns a dict: total_pence, route ('self'/'procurement'),
-    steps [(label, approver name, role)], error (or None).
+    Returns a dict: subtotal_pence, vat_pence, total_pence (inc VAT),
+    route ('self'/'procurement'), steps [(label, approver name, role)],
+    error (or None).
     """
-    total = 0
+    subtotal = 0
     for line in lines:
         try:
-            total += parse_price_to_pence(line.get("unit_price")) * \
+            subtotal += parse_price_to_pence(line.get("unit_price")) * \
                 parse_quantity(line.get("quantity"))
         except ValidationError:
             continue
-    result = {"total_pence": total, "route": route_for(total), "steps": [],
-              "error": None}
+    vat, total = vat_breakdown(subtotal)
+    result = {"subtotal_pence": subtotal, "vat_pence": vat, "total_pence": total,
+              "route": route_for(total), "steps": [], "error": None}
     if total == 0:
         return result
     try:
@@ -278,17 +289,19 @@ def create_request(requester_id, header, lines):
     """
     _validate_header(header)
     clean_lines = validate_lines(lines)
-    total = sum(l["line_total_pence"] for l in clean_lines)
+    subtotal = sum(l["line_total_pence"] for l in clean_lines)
+    vat, total = vat_breakdown(subtotal)  # approvals use the total inc VAT
 
     with get_conn() as conn:
         resolve_route(conn, requester_id, total)  # check a route exists first
         cur = conn.execute(
             """INSERT INTO requests (requester_id, title, cost_centre,
-                   justification, total_pence, route, status)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                   justification, subtotal_pence, vat_pence, total_pence,
+                   route, status)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (requester_id, _clean(header["title"]), _clean(header["cost_centre"]),
-             _clean(header["justification"]), total, route_for(total),
-             AWAITING_LINE_MANAGER),
+             _clean(header["justification"]), subtotal, vat, total,
+             route_for(total), AWAITING_LINE_MANAGER),
         )
         request_id = cur.lastrowid
         conn.execute("UPDATE requests SET reference = ? WHERE id = ?",
@@ -312,7 +325,8 @@ def resubmit(request_id, user_id, header, lines):
     """
     _validate_header(header)
     clean_lines = validate_lines(lines)
-    total = sum(l["line_total_pence"] for l in clean_lines)
+    subtotal = sum(l["line_total_pence"] for l in clean_lines)
+    vat, total = vat_breakdown(subtotal)
 
     with get_conn() as conn:
         req = conn.execute("SELECT * FROM requests WHERE id = ?",
@@ -329,13 +343,15 @@ def resubmit(request_id, user_id, header, lines):
         conn.execute("DELETE FROM approvals WHERE request_id = ?", (request_id,))
         conn.execute(
             """UPDATE requests SET title = ?, cost_centre = ?, justification = ?,
-                   total_pence = ?, route = ?, status = ? WHERE id = ?""",
+                   subtotal_pence = ?, vat_pence = ?, total_pence = ?, route = ?,
+                   status = ? WHERE id = ?""",
             (_clean(header["title"]), _clean(header["cost_centre"]),
-             _clean(header["justification"]), total, route_for(total),
-             AWAITING_LINE_MANAGER, request_id))
+             _clean(header["justification"]), subtotal, vat, total,
+             route_for(total), AWAITING_LINE_MANAGER, request_id))
         _save_lines_and_route(conn, request_id, user_id, clean_lines, total)
-        note = "" if total == old_total else "Total changed from £{:,.2f} to £{:,.2f}".format(
-            old_total / 100, total / 100)
+        note = "" if total == old_total else \
+            "Total (inc VAT) changed from £{:,.2f} to £{:,.2f}".format(
+                old_total / 100, total / 100)
         conn.execute(
             """INSERT INTO events (request_id, user_id, action, from_status,
                    to_status, note) VALUES (?, ?, 'Resubmitted after changes', ?, ?, ?)""",
@@ -613,7 +629,8 @@ CSV_HEADERS = [
     "Reference", "Raised", "Requester", "Title", "Cost centre", "Justification",
     "Route", "Status", "PO number", "Supplier", "Expected delivery",
     "Line", "Type", "Item", "SKU / part no.", "Description",
-    "Price per unit (£)", "Quantity", "Line total (£)", "Request total (£)",
+    "Price per unit ex VAT (£)", "Quantity", "Line total ex VAT (£)",
+    "Request subtotal ex VAT (£)", "Request VAT (£)", "Request total inc VAT (£)",
     "Approvals",
 ]
 
@@ -651,6 +668,8 @@ def export_csv(requester_id=None):
                     l["line_no"], l["line_type"], l["item_name"], l["sku"],
                     l["description"], "{:.2f}".format(l["unit_price_pence"] / 100),
                     l["quantity"], "{:.2f}".format(l["line_total_pence"] / 100),
+                    "{:.2f}".format(r["subtotal_pence"] / 100),
+                    "{:.2f}".format(r["vat_pence"] / 100),
                     "{:.2f}".format(r["total_pence"] / 100), summary,
                 ]])
     return out.getvalue()

@@ -30,7 +30,7 @@ Priorities marked *(suggested)* are Claude's suggestions for Jon to confirm.
 | R7 | Attach the supplier quote | Should *(suggested)* | M |
 | R8 | Attach a receipt / proof of delivery | Could *(suggested)* | S (after R7) |
 | R9 | PO number field for procurement | ✅ Done | S |
-| R10 | Show prices ex VAT, VAT and total | Should *(suggested)* | M ⚠️ |
+| R10 | Show prices ex VAT, VAT and total | ✅ Done | M ⚠️ |
 | R11 | Auto-fill lines from a quote (AI) | Won't for now *(stretch)* | XL |
 | R12 | Look and feel inspired by u.cisco.com | Could *(suggested)* | M |
 | R13 | Metrics page: what's being bought | Could *(suggested)* | M |
@@ -276,17 +276,16 @@ As a requester and finance, I want prices entered ex VAT and the totals to
 show ex VAT, VAT (20%) and total, so that costs are clear and correct.
 
 **Acceptance criteria**
-- [ ] Prices per unit are entered and shown **ex VAT**.
-- [ ] The request shows **Subtotal (ex VAT)**, **VAT @ 20%** and
+- [x] Prices per unit are entered and shown **ex VAT**.
+- [x] The request shows **Subtotal (ex VAT)**, **VAT @ 20%** and
       **Total (inc VAT)**.
-- [ ] The VAT rate is in `config.py` so it can be changed.
-- [ ] The CSV includes all three figures.
+- [x] The VAT rate is in `config.py` so it can be changed.
+- [x] The CSV includes all three figures.
 
 **Questions** (these matter)
-1. **Do the approval limits apply ex VAT or inc VAT?** This changes who
-   approves. *Suggested: ex VAT (common practice, as the business usually
-   reclaims VAT), but please check.*
+1. **Do the approval limits apply ex VAT or inc VAT?** ✅ **Inc VAT** (Jon's decision).
 2. Does the £1,000 self-purchase threshold apply ex VAT or inc VAT?
+   *Built as inc VAT, to match the limits. To be confirmed.*
 3. Are some items zero-rated or exempt (e.g. some services, training)? If
    so, VAT would be set per line. *Suggested: 20% on everything for now.*
 
@@ -436,3 +435,5 @@ session gets summarised.
 | 2 Dec, lunch | Added Load sample data button (8 requests, one at each stage) for demos. |
 | 2 Dec, lunch | **Built R4 (live approval route preview)** on the new request form. 34 tests passing. |
 | 2 Dec, lunch | **Built R3 (send back for changes).** Approvers can send back with a comment; the requester edits and resubmits; the route is worked out again and approval restarts from the line manager; timeline keeps the history. Added a 'sent back' sample request (9 samples). 38 tests passing. |
+| 2 Dec, afternoon | **R10 decision (Jon):** approval limits and approver selection use the total **including VAT**. |
+| 2 Dec, afternoon | **Built R10 (VAT).** Prices entered ex VAT; form, request page and preview show subtotal, VAT @ 20% and total inc VAT; lists show total inc VAT; CSV has all three. Limits **and the £1,000 threshold** use the total inc VAT (threshold to be confirmed). 43 tests passing. |

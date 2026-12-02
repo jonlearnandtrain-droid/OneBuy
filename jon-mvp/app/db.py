@@ -19,7 +19,9 @@ CREATE TABLE IF NOT EXISTS requests (
     title             TEXT NOT NULL,
     cost_centre       TEXT NOT NULL,
     justification     TEXT NOT NULL,
-    total_pence       INTEGER NOT NULL,     -- sum of all line totals
+    subtotal_pence    INTEGER NOT NULL,     -- sum of line totals, ex VAT
+    vat_pence         INTEGER NOT NULL,     -- VAT on the subtotal
+    total_pence       INTEGER NOT NULL,     -- subtotal + VAT (used for approvals)
     route             TEXT NOT NULL,        -- 'procurement' or 'self'
     status            TEXT NOT NULL,
     po_number         TEXT,                 -- entered by procurement
@@ -36,9 +38,9 @@ CREATE TABLE IF NOT EXISTS request_lines (
     item_name        TEXT NOT NULL,
     sku              TEXT,
     description      TEXT,
-    unit_price_pence INTEGER NOT NULL,
+    unit_price_pence INTEGER NOT NULL,      -- ex VAT
     quantity         INTEGER NOT NULL,
-    line_total_pence INTEGER NOT NULL
+    line_total_pence INTEGER NOT NULL       -- ex VAT
 );
 
 CREATE TABLE IF NOT EXISTS approvals (
@@ -121,9 +123,10 @@ def seed_users(conn):
 
 
 def _is_old_schema(conn):
-    """True if the database was made by version 1 (single-item requests)."""
+    """True if the database was made by an older version of the app
+    (before multi-line requests or before VAT)."""
     cols = [r["name"] for r in conn.execute("PRAGMA table_info(requests)")]
-    return bool(cols) and "title" not in cols
+    return bool(cols) and ("title" not in cols or "vat_pence" not in cols)
 
 
 def init_db():

@@ -19,7 +19,7 @@
         class="mb-6 rounded-xl border-2 border-indigo-300 bg-indigo-50 p-5">
     <h2 class="font-semibold text-indigo-900">Your decision needed</h2>
     <p class="text-sm text-indigo-800 mb-3">
-      {{ step_labels[current_step.step_type] }} approval of {{ req.total_pence | pence }}
+      {{ step_labels[current_step.step_type] }} approval of {{ req.total_pence | pence }} (inc VAT)
       (your limit: {{ (current_step.approver_limit_pence // 100) | money if current_step.approver_limit_pence is not none else "no limit" }}).
     </p>
     <textarea name="comment" rows="2" placeholder="Comment (required to send back or reject)"
@@ -146,8 +146,16 @@
         </tbody>
         <tfoot>
           <tr class="border-t-2 border-slate-200">
-            <td colspan="4" class="px-2 py-2 text-right font-semibold">Request total</td>
-            <td class="px-2 py-2 text-right font-semibold tabular-nums whitespace-nowrap">{{ req.total_pence | pence }}</td>
+            <td colspan="4" class="px-2 pt-2 text-right text-slate-600">Subtotal (ex VAT)</td>
+            <td class="px-2 pt-2 text-right tabular-nums whitespace-nowrap">{{ req.subtotal_pence | pence }}</td>
+          </tr>
+          <tr>
+            <td colspan="4" class="px-2 text-right text-slate-600">VAT @ {{ vat_rate }}%</td>
+            <td class="px-2 text-right tabular-nums whitespace-nowrap">{{ req.vat_pence | pence }}</td>
+          </tr>
+          <tr>
+            <td colspan="4" class="px-2 pb-2 text-right font-semibold">Total (inc VAT)</td>
+            <td class="px-2 pb-2 text-right font-semibold tabular-nums whitespace-nowrap">{{ req.total_pence | pence }}</td>
           </tr>
         </tfoot>
       </table>

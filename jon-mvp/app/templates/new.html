@@ -31,7 +31,7 @@
       <input name="description" value="{{ line.description or '' }}" class="{{ input }}">
     </label>
     <label class="block md:col-span-2">
-      <span class="text-xs font-medium text-slate-600">Price per unit (£) *</span>
+      <span class="text-xs font-medium text-slate-600">Price per unit, ex VAT (£) *</span>
       <input name="unit_price" inputmode="decimal" placeholder="0.00" value="{{ line.unit_price or '' }}" class="price {{ input }}">
     </label>
     <label class="block md:col-span-2">
@@ -39,7 +39,7 @@
       <input name="quantity" type="number" min="1" step="1" value="{{ line.quantity or 1 }}" class="qty {{ input }}">
     </label>
     <div class="md:col-span-2 flex flex-col justify-end">
-      <span class="text-xs font-medium text-slate-600">Line total</span>
+      <span class="text-xs font-medium text-slate-600">Line total (ex VAT)</span>
       <span class="line-total mt-1 py-2 text-right font-semibold tabular-nums">£0.00</span>
     </div>
   </div>
@@ -103,9 +103,14 @@
   <!-- 3. Total and submit -->
   <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <div class="text-sm text-slate-600">Request total (<span id="item-count">1 item</span>)</div>
-        <div id="total" class="text-2xl font-semibold tabular-nums">£0.00</div>
+      <div class="min-w-[16rem]">
+        <div class="text-sm text-slate-600 mb-1"><span id="item-count">1 item</span></div>
+        <dl class="text-sm tabular-nums space-y-0.5">
+          <div class="flex justify-between gap-6"><dt class="text-slate-600">Subtotal (ex VAT)</dt><dd id="subtotal">£0.00</dd></div>
+          <div class="flex justify-between gap-6"><dt class="text-slate-600">VAT @ {{ vat_rate }}%</dt><dd id="vat">£0.00</dd></div>
+          <div class="flex justify-between gap-6 border-t border-slate-200 pt-1"><dt class="font-medium">Total (inc VAT)</dt><dd id="total" class="text-xl font-semibold">£0.00</dd></div>
+        </dl>
+        <p class="text-xs text-slate-500 mt-1">Approvers are chosen using the total inc VAT.</p>
       </div>
       <div class="flex gap-3">
         <a href="{% if edit_req %}/requests/{{ edit_req.req.id }}{% else %}/{% endif %}" class="px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-50">Cancel</a>
@@ -129,6 +134,7 @@
   // the server re-checks and does the real sums).
   (function () {
     var linesEl = document.getElementById("lines");
+    var VAT_RATE = {{ vat_rate | int }};
     var gbp = function (n) {
       return n.toLocaleString("en-GB", { style: "currency", currency: "GBP" });
     };
@@ -145,7 +151,12 @@
         // Can't remove the last remaining line
         line.querySelector(".remove-line").style.visibility = lines.length > 1 ? "visible" : "hidden";
       });
-      document.getElementById("total").textContent = gbp(total);
+      // Work in pence, rounding VAT to the nearest penny (same as the server)
+      var subPence = Math.round(total * 100);
+      var vatPence = Math.floor((subPence * VAT_RATE + 50) / 100);
+      document.getElementById("subtotal").textContent = gbp(subPence / 100);
+      document.getElementById("vat").textContent = gbp(vatPence / 100);
+      document.getElementById("total").textContent = gbp((subPence + vatPence) / 100);
       document.getElementById("item-count").textContent =
         lines.length + (lines.length === 1 ? " item" : " items");
     }
