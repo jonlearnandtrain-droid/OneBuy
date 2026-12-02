@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-8">
+  <h1 class="text-2xl font-semibold mb-2">Hello OneBuy 👋</h1>
+  <p class="text-slate-600">
+    Step 1 is working: FastAPI, Tailwind and htmx are all loaded.
+  </p>
+  <button class="mt-6 px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+          hx-get="/health" hx-target="#health" hx-swap="innerHTML">
+    Check the server
+  </button>
+  <pre id="health" class="mt-4 text-sm text-emerald-700"></pre>
+</div>
+{% endblock %}

@@ -1,0 +1,5 @@
+# Pinned to versions that still support Python 3.7 (this Mac's Python)
+fastapi==0.103.2
+uvicorn==0.22.0
+jinja2==3.1.4
+python-multipart==0.0.8
