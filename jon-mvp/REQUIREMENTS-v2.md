@@ -32,7 +32,7 @@ Priorities marked *(suggested)* are Claude's suggestions for Jon to confirm.
 | R9 | PO number field for procurement | ✅ Done | S |
 | R10 | Show prices ex VAT, VAT and total | ✅ Done | M ⚠️ |
 | R11 | Auto-fill lines from a quote (AI) | ⏸️ On hold: needs paid API access | XL |
-| R12 | Look and feel inspired by u.cisco.com | Could *(suggested)* | M |
+| R12 | Look and feel inspired by u.cisco.com | ✅ Done | M |
 | R13 | Metrics page: what's being bought | ✅ Done | M |
 | R14 | Spot possible fraud, alert Deputy Director | ✅ Done | L |
 
@@ -356,7 +356,17 @@ similar to u.cisco.com, so that it feels familiar and polished.
 
 **Questions**
 - What do you like about it in particular: the colours, the layout, the
-  navigation, the cards?
+  navigation, the cards? *Not answered yet; built from the general style.*
+
+**What was built (2 Dec 2026)** - style only, no Cisco name, logo, images
+or font:
+- Dark navy top band, clean white header with a light/bold "OneBuy." wordmark.
+- Inter font (free, similar feel); large, light, tightly spaced headings.
+- Bright blue accent and pill-shaped buttons; outlined inputs with a blue
+  focus ring.
+- Softer, rounder cards and a near-black hero card on the home page.
+- The theme lives in one place (`templates/base.html`), so it's easy to
+  change or swap for a company style later.
 
 **Priority:** Could *(suggested)* · **Size:** M
 
@@ -477,3 +487,4 @@ session gets summarised.
 | 2 Dec, afternoon | **Built R8 (receipts and delivery notes).** A receipt is required to mark a self-purchase as bought; a delivery note is optional when confirming delivery. Same file checks as R7; up to 5 files of each kind. The request page now lists all files with a label (quote, receipt, delivery note), who added them and when. Delivered sample OB-0003 has a delivery note. 61 tests passing. |
 | 2 Dec, afternoon | **Built R13 (metrics page).** New Metrics link: approved spend, value waiting for approval, average time to approve and to deliver; charts by status, month, cost centre, line type, top items and suppliers. Request totals inc VAT; line figures ex VAT (VAT is only worked out per request). Sample data is now spread over the past few months so the charts and timings look realistic. 69 tests passing. |
 | 2 Dec, afternoon | **Built R14 (fraud checks).** Four rules: just under a limit, split purchase, repeat self-purchases, self-approval attempts. Flags warn approvers on the request page, notify both Deputy Directors and appear on a Flags page only they can see. Warn only, never shown to the requester. Two new sample laptops (OB-0010, OB-0011) show a flagged split purchase. 82 tests passing. |
+| 2 Dec, afternoon | **Built R12 (look and feel).** Restyled from u.cisco.com's general style (inspiration only, no brand assets): navy top band, Inter font, light large headings, blue pill buttons, rounder cards, dark hero on the home page. Theme set in one place in `base.html`. |
