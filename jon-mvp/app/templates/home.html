@@ -47,7 +47,7 @@
     Buying, made simple.</p>
   <div class="mt-7 flex flex-wrap items-center justify-center gap-6">
     <a href="/requests/new" class="px-6 py-3 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">New request</a>
-    <a href="/metrics" class="text-indigo-600 text-lg hover:underline">See metrics ›</a>
+    {% if can_see_metrics %}<a href="/metrics" class="text-indigo-600 text-lg hover:underline">See metrics ›</a>{% endif %}
   </div>
 </section>
 {% else %}
@@ -60,7 +60,7 @@
     Raise a purchase, track approvals and see where the money goes.</p>
   <div class="mt-6 flex flex-wrap gap-3">
     <a href="/requests/new" class="px-5 py-2.5 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-500">New request</a>
-    <a href="/metrics" class="px-5 py-2.5 rounded-lg border border-slate-500 text-white hover:bg-white/10">See metrics</a>
+    {% if can_see_metrics %}<a href="/metrics" class="px-5 py-2.5 rounded-lg border border-slate-500 text-white hover:bg-white/10">See metrics</a>{% endif %}
   </div>
 </section>
 {% endif %}
@@ -74,7 +74,7 @@
 </section>
 
 {% set field = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" %}
-<!-- Search and filters for My requests and All requests -->
+<!-- Search and filters for My requests and the second list -->
 <section id="find" class="mb-10 bg-white rounded-xl shadow-sm border border-slate-200 p-5" aria-labelledby="find-heading">
   <h2 id="find-heading" class="font-semibold mb-3">Find requests</h2>
   <form method="get" action="/#find" role="search" class="grid gap-3 md:grid-cols-12 items-end">
@@ -111,7 +111,7 @@
     <div class="md:col-span-9 flex flex-wrap items-center gap-3">
       <button class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm hover:bg-indigo-700">Search</button>
       {% if filters %}<a href="/#find" class="text-sm text-indigo-700 hover:underline">Clear filters</a>{% endif %}
-      {% if filters %}<p class="text-sm text-slate-600" role="status">Showing {{ mine | length }} of {{ mine_total }} of your requests and {{ all_requests | length }} of {{ all_total }} in total.</p>{% endif %}
+      {% if filters %}<p class="text-sm text-slate-600" role="status">Showing {{ mine | length }} of {{ mine_total }} of your requests and {{ all_requests | length }} of {{ all_total }} {% if sees_all %}in total{% else %}shared with you{% endif %}.</p>{% endif %}
     </div>
   </form>
 </section>
@@ -127,11 +127,20 @@
 </section>
 
 <section>
+  {% if sees_all %}
   <div class="flex items-center justify-between mb-3">
     <h2 class="text-lg font-semibold">All requests</h2>
     {% if all_requests %}<a href="/export.csv?scope=all{% if filter_query %}&amp;{{ filter_query }}{% endif %}" class="text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">⬇ Download CSV</a>{% endif %}
   </div>
   {% if filters %}{{ request_table(all_requests, no_match, "/#find", "Clear filters") }}
   {% else %}{{ request_table(all_requests, "No one has raised a request yet. Want to see how it works?", "/setup", "Load the sample data ›") }}{% endif %}
+  {% else %}
+  {# Need to know: everyone else sees only requests they're involved in #}
+  <h2 class="text-lg font-semibold">Shared with you</h2>
+  <p class="text-sm text-slate-600 mb-3">Requests from people you manage and ones you're approving{% if me.role_title == "Procurement" %}, plus ones ready to order{% elif me.role_title == "Goods-in" %}, plus ones on their way to the office{% endif %}.
+    You only see requests you're involved in.</p>
+  {% if filters %}{{ request_table(all_requests, no_match, "/#find", "Clear filters") }}
+  {% else %}{{ request_table(all_requests, "Nothing shared with you yet.") }}{% endif %}
+  {% endif %}
 </section>
 {% endblock %}

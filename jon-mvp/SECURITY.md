@@ -72,6 +72,33 @@ in `config.py`). Three tests cover it.
 
 14 tests cover this (`tests/test_login.py`).
 
+## Need to know (added after the review)
+
+Before this, every signed-in person could see every request, its files and
+comments, the "All requests" CSV and the Metrics page, just by changing the
+number in the address. This is "broken access control", the most common web
+weakness (OWASP Top 10, number 1). Now:
+
+| Who | Can see |
+|---|---|
+| Everyone | Their own requests |
+| Line managers and approvers | Requests from people they manage, and any request they're on the approval route for (even before their turn) |
+| Procurement | Procurement requests that have reached ordering (including any withdrawn after full approval, as they were told) |
+| Goods-in | Requests that have been ordered |
+| Finance partners, Deputy Directors, Director | Everything, plus the Metrics page and "All requests" CSV |
+
+- The check runs **on the server** for the request page, its files, comments
+  and every button, not just by hiding links. One set of rules
+  (`workflow.can_view`) is used for single requests, lists, search and CSVs.
+- A request you can't see shows **"Not found"**, so you can't tell it exists.
+- Fraud checks still compare every request behind the scenes.
+
+8 tests cover this (`tests/test_access.py`).
+
+**Still open:** line managers see only their direct reports (not their whole
+reporting line), and finance partners see every cost centre. Both are
+decisions to confirm with the business.
+
 ## Before any real use (deployment blockers)
 
 1. ~~Real login~~ ✅ and ~~CSRF protection~~ ✅ (above). Better still: the

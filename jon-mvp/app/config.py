@@ -47,6 +47,12 @@ FRAUD_SPLIT_DAYS = 14            # same item asked for again within 14 days
 FRAUD_SELF_PURCHASE_COUNT = 4    # this many self-purchases...
 FRAUD_SELF_PURCHASE_DAYS = 30    # ...within this many days
 
+# Need to know: these roles can see every request, the "All requests" list
+# and CSV, and the Metrics page (they need oversight). Everyone else only
+# sees requests they're involved in (see workflow.can_view).
+FULL_VIEW_ROLES = ["Senior Finance Partner", "Lead Finance Partner",
+                   "Deputy Director (Finance)", "Deputy Director", "Director"]
+
 # Types of line on a purchase request.
 LINE_TYPES = ["Hardware", "Software", "Services", "Consumables", "Other"]
 

@@ -588,6 +588,9 @@ def add_comment(request_id, user_id, body):
         user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
         if req is None or user is None:
             raise WorkflowError("Request not found")
+    if not can_view(request_id, user):  # need to know
+        raise WorkflowError("Request not found")
+    with get_conn() as conn:
         involved = [req["requester_id"]]
         involved += [r["approver_id"] for r in conn.execute(
             """SELECT approver_id FROM approvals WHERE request_id = ?
@@ -743,6 +746,56 @@ _LIST_SQL = """SELECT r.*, u.name AS requester_name,
                FROM requests r JOIN users u ON u.id = r.requester_id"""
 
 
+# ---------- need to know: who can see which requests ----------
+
+def sees_everything(user):
+    """Oversight roles (config.FULL_VIEW_ROLES) can see every request."""
+    return user is not None and user["role_title"] in config.FULL_VIEW_ROLES
+
+
+def _visible_sql(user):
+    """A WHERE clause (and its values) for the requests this user may see.
+    Used for lists, CSVs and single requests, so there's one set of rules.
+
+    - their own requests
+    - requests raised by people they line-manage
+    - requests where they are on the approval route
+    - Procurement: requests that reached ordering (including any withdrawn
+      after being fully approved, as they were told about those)
+    - Goods-in: requests that have been ordered
+    """
+    if sees_everything(user):
+        return "1 = 1", []
+    me = user["id"]
+    parts = ["r.requester_id = ?", "u.line_manager_id = ?",
+             "EXISTS (SELECT 1 FROM approvals va WHERE va.request_id = r.id AND va.approver_id = ?)"]
+    params = [me, me, me]
+    if user["role_title"] == "Procurement":
+        statuses = [AWAITING_ORDER, ORDERED, RECEIVED_AT_OFFICE, DELIVERED]
+        parts.append("""(r.route = 'procurement' AND (r.status IN ({}) OR (r.status = ?
+                         AND NOT EXISTS (SELECT 1 FROM approvals va WHERE va.request_id = r.id
+                                         AND va.decision != 'approved'))))""".format(
+            ",".join("?" * len(statuses))))
+        params += statuses + [WITHDRAWN]
+    elif user["role_title"] == "Goods-in":
+        statuses = [ORDERED, RECEIVED_AT_OFFICE, DELIVERED]
+        parts.append("(r.route = 'procurement' AND r.status IN ({}))".format(
+            ",".join("?" * len(statuses))))
+        params += statuses
+    return "(" + " OR ".join(parts) + ")", params
+
+
+def can_view(request_id, user):
+    """Can this user see this request (and its files and comments)?"""
+    if user is None:
+        return False
+    clause, params = _visible_sql(user)
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT 1 FROM requests r JOIN users u ON u.id = r.requester_id "
+            "WHERE r.id = ? AND " + clause, [request_id] + params).fetchone() is not None
+
+
 # ---------- search and filters ----------
 
 FILTER_KEYS = ("q", "status", "cost_centre", "raised_from", "raised_to")
@@ -770,10 +823,15 @@ def _like(text):
     return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
-def list_requests(requester_id=None, filters=None):
+def list_requests(requester_id=None, filters=None, viewer=None):
     """Requests, newest first: everyone's or one requester's, optionally
-    filtered by search text, status, cost centre and date raised."""
+    filtered by search text, status, cost centre and date raised.
+    With a viewer, only the requests that person is allowed to see."""
     where, params = [], []
+    if viewer is not None:
+        clause, values = _visible_sql(viewer)
+        where.append(clause)
+        params += values
     if requester_id is not None:
         where.append("r.requester_id = ?")
         params.append(requester_id)
@@ -810,11 +868,14 @@ def list_requests(requester_id=None, filters=None):
         return conn.execute(sql, params).fetchall()
 
 
-def cost_centres():
-    """Every cost centre used so far, for the filter list."""
+def cost_centres(viewer=None):
+    """Every cost centre used so far (on requests the viewer can see),
+    for the filter list."""
+    clause, params = _visible_sql(viewer) if viewer is not None else ("1 = 1", [])
     with get_conn() as conn:
         return [r[0] for r in conn.execute(
-            "SELECT DISTINCT cost_centre FROM requests ORDER BY cost_centre")]
+            "SELECT DISTINCT r.cost_centre FROM requests r JOIN users u ON u.id = r.requester_id "
+            "WHERE " + clause + " ORDER BY r.cost_centre", params)]
 
 
 ALL_STATUSES = [AWAITING_LINE_MANAGER, AWAITING_BUSINESS_UNIT, AWAITING_FINANCE, RETURNED,
@@ -867,13 +928,14 @@ def _csv_safe(value):
     return "'" + text if text[:1] in ("=", "+", "-", "@") else text
 
 
-def export_csv(requester_id=None, filters=None):
+def export_csv(requester_id=None, filters=None, viewer=None):
     """All requests (or one requester's) as CSV text: one row per line.
-    The same search and filters as the lists can be applied."""
+    The same search and filters as the lists can be applied, and with a
+    viewer only the requests they're allowed to see."""
     import csv
     import io
 
-    rows = list_requests(requester_id, filters)
+    rows = list_requests(requester_id, filters, viewer)
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(CSV_HEADERS)

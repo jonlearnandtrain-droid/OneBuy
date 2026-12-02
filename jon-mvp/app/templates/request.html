@@ -3,7 +3,7 @@
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
   <div>
-    <a href="/" class="text-sm text-slate-500 hover:text-indigo-700">← All requests</a>
+    <a href="/" class="text-sm text-slate-500 hover:text-indigo-700">← Requests</a>
     <h1 class="text-2xl font-semibold">{{ req.reference }} · {{ req.title }}</h1>
   </div>
   <span class="px-3 py-1 rounded-full text-sm font-medium {{ req.status | status_colour }}">{{ req.status }}</span>

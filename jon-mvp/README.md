@@ -64,7 +64,14 @@ cd ~/OneBuy/jon-mvp
 
 - **Top bar:** who you're signed in as and a Sign out button (plus "Switch user"
   in demo mode).
-- **Home:** Waiting for me, My requests and All requests, with CSV downloads.
+- **Home:** Waiting for me, My requests, and either **All requests** (finance
+  partners, Deputy Directors and the Director) or **Shared with you** (everyone
+  else: requests from people you manage, ones you're approving, and for
+  procurement and goods-in, ones at their stage). CSV downloads follow the same rules.
+- **Who sees what (need to know):** you only see requests you're involved in.
+  Anything else shows "Not found", even if you type its number into the address.
+  The Metrics page is for the oversight roles only. The roles are in `FULL_VIEW_ROLES`
+  in `app/config.py`.
 - **New request:** add one or more item lines; the total and route are worked out for you.
 - **Request page:** the approval route, the timeline, and an action box when
   it's your turn.
@@ -99,6 +106,7 @@ All limits are in [`app/config.py`](app/config.py).
 | `app/templates/` | The HTML pages |
 | `tests/test_workflow.py` | 107 tests for the rules |
 | `tests/test_login.py` | 14 tests for signing in, sessions and form protection |
+| `tests/test_access.py` | 8 tests for who can see which requests |
 | `ACCESSIBILITY.md` | What was checked for accessibility, what was fixed and what's left |
 | `SECURITY.md` | Security review results, the fix, and what must happen before real use |
 

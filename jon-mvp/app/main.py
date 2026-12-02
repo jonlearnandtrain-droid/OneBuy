@@ -154,6 +154,7 @@ def render(request: Request, template, context=None, status_code=200):
     mode = request.cookies.get(MODE_COOKIE)
     ctx = {"request": request, "users": db.list_users(), "me": me, "unread": unread,
            "csrf_token": getattr(request.state, "csrf", None), "demo_mode": config.DEMO_MODE,
+           "can_see_metrics": workflow.sees_everything(me),
            "theme": theme if theme in THEMES else "modern",
            "mode": mode if mode in MODES else "auto",
            "flag_count": flag_count}
@@ -249,16 +250,24 @@ def logout(request: Request):
 def home(request: Request):
     me = current_user(request)
     filters = workflow.clean_filters(request.query_params)
+    sees_all = workflow.sees_everything(me)
+
+    def others(rows):
+        """The second list: everything for oversight roles; otherwise the
+        requests shared with this person (not their own, which are above)."""
+        return list(rows) if sees_all else [r for r in rows if r["requester_id"] != me["id"]]
+
     return render(request, "home.html", {
         "waiting": workflow.waiting_for(me["id"]),
         "mine": workflow.list_requests(requester_id=me["id"], filters=filters),
-        "all_requests": workflow.list_requests(filters=filters),
-        # Search and filters (apply to My requests and All requests)
+        "all_requests": others(workflow.list_requests(filters=filters, viewer=me)),
+        "sees_all": sees_all,
+        # Search and filters (apply to My requests and the second list)
         "filters": filters,
         "filter_query": urlencode(filters),
         "mine_total": len(workflow.list_requests(requester_id=me["id"])) if filters else None,
-        "all_total": len(workflow.list_requests()) if filters else None,
-        "cost_centres": workflow.cost_centres(),
+        "all_total": len(others(workflow.list_requests(viewer=me))) if filters else None,
+        "cost_centres": workflow.cost_centres(viewer=me),
         "statuses": workflow.ALL_STATUSES,
     })
 
@@ -300,8 +309,16 @@ async def files_from_form(form, field="quotes"):
     return files
 
 
+def check_can_view(request: Request, request_id: int):
+    """Need to know: a request you can't see is 'Not found', so you can't even
+    tell whether it exists (e.g. by changing the number in the address)."""
+    if not workflow.can_view(request_id, current_user(request)):
+        raise HTTPException(status_code=404, detail="Request not found")
+
+
 @app.get("/requests/{request_id}/edit")
 def edit_request_form(request: Request, request_id: int):
+    check_can_view(request, request_id)
     req, approvals, _events = workflow.get_request(request_id)
     if req is None:
         raise HTTPException(status_code=404, detail="Request not found")
@@ -320,6 +337,7 @@ def edit_request_form(request: Request, request_id: int):
 
 @app.post("/requests/{request_id}/resubmit")
 async def resubmit_request(request: Request, request_id: int):
+    check_can_view(request, request_id)
     form = await request.form()
     header = {k: form.get(k, "") for k in ("title", "cost_centre", "justification")}
     lines = lines_from_form(form)
@@ -407,6 +425,7 @@ def done_message(done, req, current_step, action):
 
 @app.get("/requests/{request_id}")
 def request_detail(request: Request, request_id: int, error: str = "", done: str = ""):
+    check_can_view(request, request_id)
     req, approvals, events = workflow.get_request(request_id)
     if req is None:
         raise HTTPException(status_code=404, detail="Request not found")
@@ -438,6 +457,7 @@ def request_detail(request: Request, request_id: int, error: str = "", done: str
 @app.post("/requests/{request_id}/decide")
 def decide(request: Request, request_id: int,
            decision: str = Form(...), comment: str = Form("")):
+    check_can_view(request, request_id)
     url = "/requests/{}".format(request_id)
     try:
         workflow.decide(request_id, current_user(request)["id"], decision, comment)
@@ -448,6 +468,7 @@ def decide(request: Request, request_id: int,
 
 @app.post("/requests/{request_id}/comment")
 def comment(request: Request, request_id: int, body: str = Form("")):
+    check_can_view(request, request_id)
     url = "/requests/{}".format(request_id)
     try:
         workflow.add_comment(request_id, current_user(request)["id"], body)
@@ -458,6 +479,7 @@ def comment(request: Request, request_id: int, body: str = Form("")):
 
 @app.post("/requests/{request_id}/withdraw")
 def withdraw(request: Request, request_id: int, reason: str = Form("")):
+    check_can_view(request, request_id)
     url = "/requests/{}".format(request_id)
     try:
         workflow.withdraw(request_id, current_user(request)["id"], reason)
@@ -468,6 +490,7 @@ def withdraw(request: Request, request_id: int, reason: str = Form("")):
 
 @app.post("/requests/{request_id}/advance")
 async def advance(request: Request, request_id: int):
+    check_can_view(request, request_id)
     form = await request.form()
     url = "/requests/{}".format(request_id)
     try:
@@ -481,11 +504,12 @@ async def advance(request: Request, request_id: int):
 
 
 @app.get("/attachments/{attachment_id}")
-def download_attachment(attachment_id: int):
+def download_attachment(request: Request, attachment_id: int):
     """R7: download an attached file. Always sent as a download (never shown
-    as a web page), with its original name."""
+    as a web page), with its original name. Only for people who can see
+    the request it belongs to."""
     row, path, content_type = attachments.get(attachment_id)
-    if row is None:
+    if row is None or not workflow.can_view(row["request_id"], current_user(request)):
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(path, media_type=content_type, filename=row["original_name"],
                         headers={"X-Content-Type-Options": "nosniff"})
@@ -496,9 +520,12 @@ def export_csv(request: Request, scope: str = "mine"):
     """Download requests as CSV: scope=mine (default) or scope=all, with the
     same search and filters as the home page."""
     me = current_user(request)
+    if scope == "all" and not workflow.sees_everything(me):
+        raise HTTPException(status_code=404)  # need to know
     requester_id = None if scope == "all" else me["id"]
     # The BOM (﻿) makes Excel show £ signs correctly
-    body = "﻿" + workflow.export_csv(requester_id, workflow.clean_filters(request.query_params))
+    body = "﻿" + workflow.export_csv(requester_id, workflow.clean_filters(request.query_params),
+                                          viewer=me)
     filename = "onebuy-{}-requests.csv".format("all" if requester_id is None else "my")
     return Response(
         content=body.encode("utf-8"),
@@ -509,7 +536,9 @@ def export_csv(request: Request, scope: str = "mine"):
 
 @app.get("/metrics")
 def metrics_page(request: Request):
-    """R13: what's being bought (everyone can see it in this demo)."""
+    """R13: what's being bought. Oversight roles only (need to know)."""
+    if not workflow.sees_everything(current_user(request)):
+        raise HTTPException(status_code=404)
     return render(request, "metrics.html", {"m": metrics.summary(),
                                             "days_text": metrics.days_text})
 
