@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from app import config, db, workflow
@@ -159,6 +159,21 @@ def advance(request: Request, request_id: int,
     except workflow.WorkflowError as e:
         return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
     return RedirectResponse(url, status_code=303)
+
+
+@app.get("/export.csv")
+def export_csv(request: Request, scope: str = "mine"):
+    """Download requests as CSV: scope=mine (default) or scope=all."""
+    me = current_user(request)
+    requester_id = None if scope == "all" else me["id"]
+    # The BOM (﻿) makes Excel show £ signs correctly
+    body = "﻿" + workflow.export_csv(requester_id)
+    filename = "onebuy-{}-requests.csv".format("all" if requester_id is None else "my")
+    return Response(
+        content=body.encode("utf-8"),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="{}"'.format(filename)},
+    )
 
 
 @app.get("/notifications")

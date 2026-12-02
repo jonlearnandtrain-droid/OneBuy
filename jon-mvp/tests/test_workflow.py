@@ -173,6 +173,32 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual([r["id"] for r in waiting], [rid])
         self.assertEqual(workflow.waiting_for(self.users["Gus Goods-in"]), [])
 
+    # ----- CSV export (step 8) -----
+
+    def test_csv_export_has_header_and_rows(self):
+        import csv
+        import io
+        self.raise_request(375, 2)
+        self.raise_request(150_000, 2)
+        rows = list(csv.reader(io.StringIO(workflow.export_csv())))
+        self.assertEqual(rows[0], workflow.CSV_HEADERS)
+        self.assertEqual([r[0] for r in rows[1:]], ["OB-0001", "OB-0002"])
+        self.assertEqual(rows[2][8], "300000.00")
+        self.assertIn("Sam Senior (Senior Engineer): pending", rows[2][14])
+
+    def test_csv_export_blocks_spreadsheet_formulas(self):
+        import csv
+        import io
+        workflow.create_request(self.users["Alex Engineer"], {
+            "item_name": "=HYPERLINK(\"http://evil\")", "cost_centre": "X",
+            "justification": "x", "unit_price": "10", "quantity": "1"})
+        rows = list(csv.reader(io.StringIO(workflow.export_csv())))
+        self.assertTrue(rows[1][3].startswith("'="))
+
+    def test_csv_my_requests_only(self):
+        self.raise_request(10)
+        self.assertEqual(workflow.export_csv(self.users["Sam Senior"]).count("\n"), 1)
+
     # ----- notifications (step 7) -----
 
     def test_each_next_person_is_notified(self):

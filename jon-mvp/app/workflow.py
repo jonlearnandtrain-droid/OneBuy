@@ -410,6 +410,46 @@ def waiting_for(user_id):
     return list(approvals) + fulfilment
 
 
+CSV_HEADERS = [
+    "Reference", "Raised", "Requester", "Item", "SKU / part no.", "Description",
+    "Price per unit (£)", "Quantity", "Total (£)", "Cost centre", "Justification",
+    "Route", "Status", "Supplier ref", "Approvals",
+]
+
+
+def _csv_safe(value):
+    """Stop spreadsheet programs treating a cell as a formula (CSV injection)."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+
+
+def export_csv(requester_id=None):
+    """All requests (or one requester's) as CSV text, ready to download."""
+    import csv
+    import io
+
+    rows = list_requests(requester_id)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(CSV_HEADERS)
+    with get_conn() as conn:
+        for r in reversed(rows):  # oldest first
+            approvals = conn.execute(
+                """SELECT a.*, u.name FROM approvals a JOIN users u ON u.id = a.approver_id
+                   WHERE a.request_id = ? ORDER BY a.step_order""", (r["id"],)).fetchall()
+            summary = "; ".join("{} ({}): {}".format(a["name"], a["approver_role"],
+                                                     a["decision"]) for a in approvals)
+            writer.writerow([_csv_safe(v) for v in [
+                r["reference"], r["created_at"], r["requester_name"], r["item_name"],
+                r["sku"], r["description"], "{:.2f}".format(r["unit_price_pence"] / 100),
+                r["quantity"], "{:.2f}".format(r["total_pence"] / 100), r["cost_centre"],
+                r["justification"],
+                "Self-purchase" if r["route"] == "self" else "Procurement",
+                r["status"], r["supplier_ref"], summary,
+            ]])
+    return out.getvalue()
+
+
 def current_approval(approvals):
     """The first pending approval step, or None."""
     for a in approvals:

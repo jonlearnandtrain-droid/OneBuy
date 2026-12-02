@@ -46,12 +46,18 @@
 </section>
 
 <section class="mb-10">
-  <h2 class="text-lg font-semibold mb-3">My requests</h2>
+  <div class="flex items-center justify-between mb-3">
+    <h2 class="text-lg font-semibold">My requests</h2>
+    {% if mine %}<a href="/export.csv?scope=mine" class="text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">⬇ Download CSV</a>{% endif %}
+  </div>
   {{ request_table(mine, "You haven't raised any requests yet.") }}
 </section>
 
 <section>
-  <h2 class="text-lg font-semibold mb-3">All requests</h2>
+  <div class="flex items-center justify-between mb-3">
+    <h2 class="text-lg font-semibold">All requests</h2>
+    {% if all_requests %}<a href="/export.csv?scope=all" class="text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">⬇ Download CSV</a>{% endif %}
+  </div>
   {{ request_table(all_requests, "No requests yet.") }}
 </section>
 {% endblock %}
