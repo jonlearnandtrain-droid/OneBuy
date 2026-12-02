@@ -647,6 +647,67 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual((m["withdrawn_count"], m["by_line_type"]), (1, []))
         self.assertEqual([b["label"] for b in m["by_status"]], [workflow.WITHDRAWN])
 
+    # ----- search and filters -----
+
+    def refs(self, rows):
+        return sorted(r["reference"] for r in rows)
+
+    def test_search_text_matches_title_item_sku_and_person(self):
+        a = self.raise_request(0, lines=[{"line_type": "Hardware", "item_name": "Cordless drill",
+                                          "sku": "DRL-18V", "unit_price": "90", "quantity": "1"}])
+        b = self.raise_request(50, requester="Sam Senior")
+        ref = lambda rid: workflow.get_request(rid)[0]["reference"]
+        self.assertEqual(self.refs(workflow.list_requests(filters={"q": "DRILL"})), [ref(a)])
+        self.assertEqual(self.refs(workflow.list_requests(filters={"q": "drl-18"})), [ref(a)])
+        self.assertEqual(self.refs(workflow.list_requests(filters={"q": "sam"})), [ref(b)])
+        self.assertEqual(self.refs(workflow.list_requests(filters={"q": ref(b)})), [ref(b)])
+        self.assertEqual(len(workflow.list_requests(filters={"q": "  "})), 2)  # blank = no filter
+
+    def test_search_treats_percent_and_underscore_as_text(self):
+        self.raise_request(10)
+        self.assertEqual(workflow.list_requests(filters={"q": "%"}), [])
+        self.assertEqual(workflow.list_requests(filters={"q": "_"}), [])
+
+    def test_status_filters(self):
+        open_id = self.raise_request(10)
+        done_id = self.raise_request(10)
+        workflow.decide(done_id, self.users["Sam Senior"], "rejected", "No")
+        ids = lambda f: [r["id"] for r in workflow.list_requests(filters=f)]
+        self.assertEqual(ids({"status": "open"}), [open_id])
+        self.assertEqual(ids({"status": "closed"}), [done_id])
+        self.assertEqual(ids({"status": workflow.REJECTED}), [done_id])
+        self.assertEqual(ids({"status": workflow.AWAITING_LINE_MANAGER}), [open_id])
+
+    def test_cost_centre_and_mine_filters_combine(self):
+        self.raise_request(10)
+        workflow.create_request(self.users["Sam Senior"],
+                                {"title": "Other", "cost_centre": "NET-011", "justification": "x"},
+                                [{"line_type": "Hardware", "item_name": "Cable",
+                                  "unit_price": "5", "quantity": "1"}])
+        self.assertEqual(workflow.cost_centres(), ["INF-001", "NET-011"])
+        self.assertEqual(len(workflow.list_requests(filters={"cost_centre": "net-011"})), 1)
+        self.assertEqual(workflow.list_requests(self.users["Alex Engineer"],
+                                                {"cost_centre": "NET-011"}), [])
+
+    def test_date_filters_and_bad_dates_ignored(self):
+        rid = self.raise_request(10)
+        with db.get_conn() as conn:
+            conn.execute("UPDATE requests SET created_at = '2026-11-15 10:00:00' WHERE id = ?", (rid,))
+        ids = lambda f: [r["id"] for r in workflow.list_requests(filters=f)]
+        self.assertEqual(ids({"raised_from": "2026-11-15", "raised_to": "2026-11-15"}), [rid])
+        self.assertEqual(ids({"raised_from": "2026-11-16"}), [])
+        self.assertEqual(ids({"raised_to": "2026-11-14"}), [])
+        self.assertEqual(workflow.clean_filters({"raised_from": "15/11/2026", "x": "y"}), {})
+        self.assertEqual(ids({"raised_from": "not a date"}), [rid])
+
+    def test_csv_follows_the_filters(self):
+        self.raise_request(10)
+        rid = self.raise_request(0, lines=[{"line_type": "Hardware", "item_name": "Monitor",
+                                            "unit_price": "150", "quantity": "1"}])
+        rows = workflow.export_csv(filters={"q": "monitor"}).strip().splitlines()
+        self.assertEqual(len(rows), 2)  # header + one line
+        self.assertIn(workflow.get_request(rid)[0]["reference"], rows[1])
+
     # ----- R13: metrics -----
 
     def approve_fully(self, rid):

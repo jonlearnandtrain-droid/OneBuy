@@ -693,14 +693,83 @@ _LIST_SQL = """SELECT r.*, u.name AS requester_name,
                FROM requests r JOIN users u ON u.id = r.requester_id"""
 
 
-def list_requests(requester_id=None):
+# ---------- search and filters ----------
+
+FILTER_KEYS = ("q", "status", "cost_centre", "raised_from", "raised_to")
+OPEN, CLOSED = "open", "closed"  # status filter groups
+
+
+def clean_filters(raw):
+    """Keep only filters we understand, trimmed; drop blanks and bad dates."""
+    out = {}
+    for key in FILTER_KEYS:
+        value = _clean((raw or {}).get(key))
+        if not value:
+            continue
+        if key in ("raised_from", "raised_to"):
+            try:
+                value = _check_date(value)
+            except (ValidationError, WorkflowError):
+                continue
+        out[key] = value[:100]
+    return out
+
+
+def _like(text):
+    """Text for a LIKE search, with % and _ treated as ordinary characters."""
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def list_requests(requester_id=None, filters=None):
+    """Requests, newest first: everyone's or one requester's, optionally
+    filtered by search text, status, cost centre and date raised."""
+    where, params = [], []
+    if requester_id is not None:
+        where.append("r.requester_id = ?")
+        params.append(requester_id)
+    f = clean_filters(filters)
+    if "q" in f:
+        like = _like(f["q"].lower())
+        cols = ["r.reference", "r.title", "u.name", "r.cost_centre", "r.justification",
+                "r.po_number", "r.supplier_name"]
+        where.append("(" + " OR ".join("lower(coalesce({}, '')) LIKE ? ESCAPE '\\'".format(c)
+                                       for c in cols) +
+                     """ OR EXISTS (SELECT 1 FROM request_lines l WHERE l.request_id = r.id
+                          AND (lower(l.item_name) LIKE ? ESCAPE '\\'
+                               OR lower(coalesce(l.sku, '')) LIKE ? ESCAPE '\\')))""")
+        params += [like] * (len(cols) + 2)
+    status = f.get("status")
+    if status in (OPEN, CLOSED):
+        marks = ",".join("?" * len(CLOSED_STATUSES))
+        where.append("r.status {} IN ({})".format("NOT" if status == OPEN else "", marks))
+        params += sorted(CLOSED_STATUSES)
+    elif status:
+        where.append("r.status = ?")
+        params.append(status)
+    if "cost_centre" in f:
+        where.append("lower(r.cost_centre) = lower(?)")
+        params.append(f["cost_centre"])
+    if "raised_from" in f:
+        where.append("date(r.created_at) >= ?")
+        params.append(f["raised_from"])
+    if "raised_to" in f:
+        where.append("date(r.created_at) <= ?")
+        params.append(f["raised_to"])
+    sql = _LIST_SQL + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY r.id DESC"
     with get_conn() as conn:
-        if requester_id is None:
-            return conn.execute(_LIST_SQL + " ORDER BY r.id DESC").fetchall()
-        return conn.execute(
-            _LIST_SQL + " WHERE r.requester_id = ? ORDER BY r.id DESC",
-            (requester_id,),
-        ).fetchall()
+        return conn.execute(sql, params).fetchall()
+
+
+def cost_centres():
+    """Every cost centre used so far, for the filter list."""
+    with get_conn() as conn:
+        return [r[0] for r in conn.execute(
+            "SELECT DISTINCT cost_centre FROM requests ORDER BY cost_centre")]
+
+
+ALL_STATUSES = [AWAITING_LINE_MANAGER, AWAITING_BUSINESS_UNIT, AWAITING_FINANCE, RETURNED,
+                AWAITING_ORDER, ORDERED, RECEIVED_AT_OFFICE, DELIVERED,
+                APPROVED_SELF_PURCHASE, BOUGHT, REJECTED, WITHDRAWN]
 
 
 def waiting_for(user_id):
@@ -748,12 +817,13 @@ def _csv_safe(value):
     return "'" + text if text[:1] in ("=", "+", "-", "@") else text
 
 
-def export_csv(requester_id=None):
-    """All requests (or one requester's) as CSV text: one row per line."""
+def export_csv(requester_id=None, filters=None):
+    """All requests (or one requester's) as CSV text: one row per line.
+    The same search and filters as the lists can be applied."""
     import csv
     import io
 
-    rows = list_requests(requester_id)
+    rows = list_requests(requester_id, filters)
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(CSV_HEADERS)

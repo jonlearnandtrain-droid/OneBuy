@@ -1,7 +1,7 @@
 """OneBuy web app: the pages and buttons live here."""
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
@@ -152,10 +152,18 @@ def act_as(request: Request, user_id: int = Form(...)):
 @app.get("/")
 def home(request: Request):
     me = current_user(request)
+    filters = workflow.clean_filters(request.query_params)
     return render(request, "home.html", {
         "waiting": workflow.waiting_for(me["id"]),
-        "mine": workflow.list_requests(requester_id=me["id"]),
-        "all_requests": workflow.list_requests(),
+        "mine": workflow.list_requests(requester_id=me["id"], filters=filters),
+        "all_requests": workflow.list_requests(filters=filters),
+        # Search and filters (apply to My requests and All requests)
+        "filters": filters,
+        "filter_query": urlencode(filters),
+        "mine_total": len(workflow.list_requests(requester_id=me["id"])) if filters else None,
+        "all_total": len(workflow.list_requests()) if filters else None,
+        "cost_centres": workflow.cost_centres(),
+        "statuses": workflow.ALL_STATUSES,
     })
 
 
@@ -375,11 +383,12 @@ def download_attachment(attachment_id: int):
 
 @app.get("/export.csv")
 def export_csv(request: Request, scope: str = "mine"):
-    """Download requests as CSV: scope=mine (default) or scope=all."""
+    """Download requests as CSV: scope=mine (default) or scope=all, with the
+    same search and filters as the home page."""
     me = current_user(request)
     requester_id = None if scope == "all" else me["id"]
     # The BOM (﻿) makes Excel show £ signs correctly
-    body = "﻿" + workflow.export_csv(requester_id)
+    body = "﻿" + workflow.export_csv(requester_id, workflow.clean_filters(request.query_params))
     filename = "onebuy-{}-requests.csv".format("all" if requester_id is None else "my")
     return Response(
         content=body.encode("utf-8"),

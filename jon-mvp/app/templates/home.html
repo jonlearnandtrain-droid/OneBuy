@@ -73,19 +73,65 @@
   {{ request_table(waiting, "All clear. Nothing needs your approval right now.") }}
 </section>
 
+{% set field = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" %}
+<!-- Search and filters for My requests and All requests -->
+<section id="find" class="mb-10 bg-white rounded-xl shadow-sm border border-slate-200 p-5" aria-labelledby="find-heading">
+  <h2 id="find-heading" class="font-semibold mb-3">Find requests</h2>
+  <form method="get" action="/#find" role="search" class="grid gap-3 md:grid-cols-12 items-end">
+    <label class="block md:col-span-4">
+      <span class="text-xs font-medium text-slate-600">Search</span>
+      <input type="search" name="q" value="{{ filters.q or '' }}" placeholder="Ref, title, item, person, PO…" class="{{ field }}">
+    </label>
+    <label class="block md:col-span-3">
+      <span class="text-xs font-medium text-slate-600">Status</span>
+      <select name="status" class="{{ field }}">
+        <option value="">Any status</option>
+        <option value="open" {% if filters.status == "open" %}selected{% endif %}>Open (still in progress)</option>
+        <option value="closed" {% if filters.status == "closed" %}selected{% endif %}>Closed (finished, rejected or withdrawn)</option>
+        <optgroup label="Exact status">
+          {% for s in statuses %}<option {% if filters.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </optgroup>
+      </select>
+    </label>
+    <label class="block md:col-span-2">
+      <span class="text-xs font-medium text-slate-600">Cost centre</span>
+      <select name="cost_centre" class="{{ field }}">
+        <option value="">Any</option>
+        {% for cc in cost_centres %}<option {% if filters.cost_centre == cc %}selected{% endif %}>{{ cc }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="block md:col-span-3">
+      <span class="text-xs font-medium text-slate-600">Raised from</span>
+      <input type="date" name="raised_from" value="{{ filters.raised_from or '' }}" class="{{ field }}">
+    </label>
+    <label class="block md:col-span-3">
+      <span class="text-xs font-medium text-slate-600">Raised to</span>
+      <input type="date" name="raised_to" value="{{ filters.raised_to or '' }}" class="{{ field }}">
+    </label>
+    <div class="md:col-span-9 flex flex-wrap items-center gap-3">
+      <button class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm hover:bg-indigo-700">Search</button>
+      {% if filters %}<a href="/#find" class="text-sm text-indigo-700 hover:underline">Clear filters</a>{% endif %}
+      {% if filters %}<p class="text-sm text-slate-600" role="status">Showing {{ mine | length }} of {{ mine_total }} of your requests and {{ all_requests | length }} of {{ all_total }} in total.</p>{% endif %}
+    </div>
+  </form>
+</section>
+
+{% set no_match = "No requests match your search." %}
 <section class="mb-10">
   <div class="flex items-center justify-between mb-3">
     <h2 class="text-lg font-semibold">My requests</h2>
-    {% if mine %}<a href="/export.csv?scope=mine" class="text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">⬇ Download CSV</a>{% endif %}
+    {% if mine %}<a href="/export.csv?scope=mine{% if filter_query %}&amp;{{ filter_query }}{% endif %}" class="text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">⬇ Download CSV</a>{% endif %}
   </div>
-  {{ request_table(mine, "You haven't raised anything yet. Need something for work?", "/requests/new", "Raise your first request ›") }}
+  {% if filters %}{{ request_table(mine, no_match, "/#find", "Clear filters") }}
+  {% else %}{{ request_table(mine, "You haven't raised anything yet. Need something for work?", "/requests/new", "Raise your first request ›") }}{% endif %}
 </section>
 
 <section>
   <div class="flex items-center justify-between mb-3">
     <h2 class="text-lg font-semibold">All requests</h2>
-    {% if all_requests %}<a href="/export.csv?scope=all" class="text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">⬇ Download CSV</a>{% endif %}
+    {% if all_requests %}<a href="/export.csv?scope=all{% if filter_query %}&amp;{{ filter_query }}{% endif %}" class="text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">⬇ Download CSV</a>{% endif %}
   </div>
-  {{ request_table(all_requests, "No one has raised a request yet. Want to see how it works?", "/setup", "Load the sample data ›") }}
+  {% if filters %}{{ request_table(all_requests, no_match, "/#find", "Clear filters") }}
+  {% else %}{{ request_table(all_requests, "No one has raised a request yet. Want to see how it works?", "/setup", "Load the sample data ›") }}{% endif %}
 </section>
 {% endblock %}
