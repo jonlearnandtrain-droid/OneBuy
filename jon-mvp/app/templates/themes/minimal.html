@@ -25,14 +25,14 @@
     .text-slate-500, .text-slate-600 { color: #6e6e73 !important; }
     /* Borderless white cards with large rounded corners */
     main .rounded-xl { border-radius: 18px; }
-    main .bg-white.border, main .bg-white.border-slate-200 { border-color: transparent !important; }
+    main .bg-white.border:not(input):not(select):not(textarea), main .bg-white.border-slate-200:not(input):not(select):not(textarea) { border-color: transparent !important; }
     main .shadow-sm { box-shadow: 0 2px 12px rgb(0 0 0 / 0.04); }
     main thead.bg-slate-50 { background: transparent; }
     /* Pill buttons */
     button.rounded-lg, a.rounded-lg[class*="bg-"], a.rounded-lg[class*="border"],
     button[class*="bg-"] { border-radius: 980px; }
     /* Soft inputs with a wide, gentle focus ring */
-    input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #d2d2d7; border-radius: 12px; }
+    input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #86868b; border-radius: 12px; }  /* 3.6 : 1, so the box edge is visible (WCAG 1.4.11) */
     input:focus, select:focus, textarea:focus { outline: 2px solid transparent; border-color: #0071e3; box-shadow: 0 0 0 4px rgb(0 113 227 / 0.3); }
     a { text-underline-offset: 3px; }
   </style>

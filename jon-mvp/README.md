@@ -67,7 +67,7 @@ All limits are in [`app/config.py`](app/config.py).
 | `app/notifier.py` | Notifications (swap `send_email()` for real email later) |
 | `app/db.py` | Database tables and demo users |
 | `app/templates/` | The HTML pages |
-| `tests/test_workflow.py` | 93 tests for the rules |
+| `tests/test_workflow.py` | 94 tests for the rules |
 | `ACCESSIBILITY.md` | What was checked for accessibility, what was fixed and what's left |
 
 ## Known limits (MVP)

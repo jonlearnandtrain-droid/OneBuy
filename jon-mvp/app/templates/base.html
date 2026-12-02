@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="en-GB">
+<html lang="en-GB"{% if mode == "dark" %} class="dark"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}OneBuy{% endblock %}</title>
   <script src="https://cdn.tailwindcss.com/3.4.5"></script>
   {% include "themes/" ~ theme ~ ".html" %}
+  {% include "themes/dark.html" %}
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">

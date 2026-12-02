@@ -64,6 +64,21 @@
   </div>
 </form>
 
+<form method="post" action="/setup/mode"
+      class="mt-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <h2 class="font-semibold">Light or dark</h2>
+    <p class="text-sm text-slate-500">Automatic follows your computer's setting. Works with both styles.</p>
+  </div>
+  <div class="flex flex-wrap gap-2" role="group" aria-label="Light or dark">
+    {% for key, label in modes.items() %}
+    <button name="mode" value="{{ key }}" aria-pressed="{{ 'true' if key == mode else 'false' }}"
+            class="px-4 py-2 rounded-lg text-sm {% if key == mode %}bg-indigo-600 text-white{% else %}border border-slate-300 hover:bg-slate-50{% endif %}">
+      {% if key == mode %}✓ {% endif %}{{ label }}</button>
+    {% endfor %}
+  </div>
+</form>
+
 <form method="post" action="/setup/sample"
       onsubmit="return confirm('Replace ALL requests with the sample set?');"
       class="mt-6 bg-white rounded-xl shadow-sm border border-indigo-200 p-6 flex flex-wrap items-center justify-between gap-3">

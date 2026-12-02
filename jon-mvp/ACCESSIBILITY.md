@@ -30,10 +30,17 @@ This is a quick check, not a full audit by an accessibility specialist.
 | Required fields only marked with a * | Also marked as required for screen readers (`aria-required`) |
 | Requests, Metrics and Setup pages all had the title "OneBuy" | Each page has its own title |
 | Minimal theme focus ring disappeared in Windows high-contrast mode | Keeps a real outline as well as the glow |
+| Text box edges were too faint to see (and in the Minimal theme, invisible on white cards) | Darker edges, at least 3 : 1 against the card (WCAG 1.4.11) |
 
 Already good: the page language is set to English (UK); every status has a
 word, not just a colour; the approval tick doesn't move for people who turn
 off animation; charts always show the numbers as text.
+
+## Dark mode
+
+Dark mode (Setup → Light or dark) was checked the same way: every page, both
+themes, as each kind of user. All text is at least 4.5 : 1 and text box
+edges at least 3 : 1.
 
 ## Known gaps (for later)
 
@@ -43,4 +50,3 @@ off animation; charts always show the numbers as text.
   underline all the time would be safer for people who can't see colour.
 - **Not yet tested with a real screen reader** (VoiceOver on Mac, NVDA on
   Windows) or at 200% zoom.
-- **Dark mode** colours need the same contrast check once built.

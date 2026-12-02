@@ -897,6 +897,14 @@ class FriendlyTextTests(unittest.TestCase):
                             p={"total_pence": 0, "route": "self", "steps": [], "error": None})
         self.assertNotIn("What happens next", html)
 
+    def test_dark_mode_follows_computer_only_when_automatic(self):
+        auto = self._render("themes/dark.html", mode="auto")
+        self.assertIn("prefers-color-scheme: dark", auto)
+        for mode in ("light", "dark"):
+            self.assertNotIn("prefers-color-scheme", self._render("themes/dark.html", mode=mode))
+        from app.main import MODES
+        self.assertEqual(list(MODES), ["auto", "light", "dark"])
+
     def test_more_details_opens_only_when_filled_in(self):
         from app.main import templates
         card = templates.env.get_template("partials/line_card.html").module.line_card

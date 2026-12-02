@@ -17,6 +17,8 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 USER_COOKIE = "onebuy_user"
 THEME_COOKIE = "onebuy_theme"  # R12: which look to use (demo setting)
 THEMES = {"modern": "Modern (navy and blue)", "minimal": "Minimal (light, Apple-inspired)"}
+MODE_COOKIE = "onebuy_mode"  # dark mode: follow the computer, or always light/dark
+MODES = {"auto": "Automatic", "light": "Light", "dark": "Dark"}
 
 
 # ---------- display helpers ----------
@@ -117,8 +119,10 @@ def render(request: Request, template, context=None, status_code=200):
         flag_count = (conn.execute("SELECT COUNT(DISTINCT request_id) FROM flags").fetchone()[0]
                       if fraud.can_see_flags(me) else None)  # R14: only for the alert roles
     theme = request.cookies.get(THEME_COOKIE)
+    mode = request.cookies.get(MODE_COOKIE)
     ctx = {"request": request, "users": db.list_users(), "me": me, "unread": unread,
            "theme": theme if theme in THEMES else "modern",
+           "mode": mode if mode in MODES else "auto",
            "flag_count": flag_count}
     ctx.update(context or {})
     return templates.TemplateResponse(template, ctx, status_code=status_code)
@@ -423,6 +427,7 @@ def setup_page(request: Request):
         "finance_limits": config.FINANCE_LIMITS,
         "threshold": config.SELF_PURCHASE_THRESHOLD,
         "themes": THEMES,
+        "modes": MODES,
     })
 
 
@@ -432,6 +437,15 @@ def set_theme(request: Request, theme: str = Form(...)):
     response = RedirectResponse(back_to(request, "/setup"), status_code=303)
     if theme in THEMES:
         response.set_cookie(THEME_COOKIE, theme, samesite="lax", max_age=60 * 60 * 24 * 365)
+    return response
+
+
+@app.post("/setup/mode")
+def set_mode(request: Request, mode: str = Form(...)):
+    """Dark mode: Automatic (follow the computer), Light or Dark, for this browser."""
+    response = RedirectResponse(back_to(request, "/setup"), status_code=303)
+    if mode in MODES:
+        response.set_cookie(MODE_COOKIE, mode, samesite="lax", max_age=60 * 60 * 24 * 365)
     return response
 
 
