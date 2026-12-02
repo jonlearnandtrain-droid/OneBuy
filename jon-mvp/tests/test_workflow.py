@@ -785,3 +785,35 @@ class DecisionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FriendlyTextTests(unittest.TestCase):
+    """Apple-principle quick wins: friendly dates and clear feedback."""
+
+    def test_when(self):
+        from datetime import datetime, timedelta
+        from app.main import when
+        now = datetime.utcnow().replace(hour=17, minute=5)
+        fmt = "%Y-%m-%d %H:%M:%S"
+        self.assertEqual(when(now.strftime(fmt)), "Today, 5:05pm")
+        self.assertEqual(when((now - timedelta(days=1)).strftime(fmt)), "Yesterday, 5:05pm")
+        self.assertEqual(when("2019-03-04 09:00:00"), "4 Mar 2019")
+        self.assertEqual(when(""), "")
+        self.assertEqual(when("not a date"), "not a date")
+
+    def test_day(self):
+        from app.main import day
+        self.assertEqual(day("2026-12-10"), "Thu 10 Dec 2026")
+        self.assertEqual(day(None), "")
+
+    def test_done_message(self):
+        from app.main import done_message
+        req = {"reference": "OB-0001", "requester_name": "Alex Engineer",
+               "status": workflow.AWAITING_ORDER}
+        step = {"approver_name": "Sam Senior", "step_type": workflow.LINE_MANAGER}
+        self.assertEqual(done_message("raised", req, step, None),
+                         "OB-0001 raised. Sam Senior (line manager) has been asked to approve it.")
+        self.assertIn("procurement has been asked", done_message("approved", req, None, None))
+        self.assertEqual(done_message("rejected", req, None, None),
+                         "Rejected. Alex Engineer has been told why.")
+        self.assertEqual(done_message("<script>", req, None, None), "")

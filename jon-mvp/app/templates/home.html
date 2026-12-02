@@ -22,7 +22,7 @@
         <td class="px-4 py-2 text-right tabular-nums whitespace-nowrap">{{ r.total_pence | pence }}</td>
         <td class="px-4 py-2 hidden lg:table-cell">{{ r.requester_name }}</td>
         <td class="px-4 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-xs font-medium {{ r.status | status_colour }}">{{ r.status }}</span></td>
-        <td class="px-4 py-2 text-slate-500 whitespace-nowrap hidden lg:table-cell">{{ r.created_at[:16] }}</td>
+        <td class="px-4 py-2 text-slate-500 whitespace-nowrap hidden lg:table-cell">{{ r.created_at | when }}</td>
       </tr>
       {% endfor %}
     </tbody>

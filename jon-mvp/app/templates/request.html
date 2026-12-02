@@ -12,6 +12,11 @@
 {% if error %}
 <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
 {% endif %}
+{% if done_message %}
+<div role="status" class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 text-sm flex gap-2">
+  <span aria-hidden="true" class="font-bold">✓</span><span>{{ done_message }}</span>
+</div>
+{% endif %}
 
 {% if flags %}
 <!-- R14: possible fraud. Shown to everyone except the requester. -->
@@ -44,6 +49,7 @@
       <button name="decision" value="returned"
               class="px-4 py-2 rounded-lg bg-white border border-orange-300 text-orange-700 hover:bg-orange-50">↩&#xFE0E; Send back for changes</button>
       <button name="decision" value="rejected"
+              onclick="return confirm('Reject this request?\n\nThis closes it for good and tells the requester. To let them fix something instead, choose Send back for changes.');"
               class="px-4 py-2 rounded-lg bg-white border border-rose-300 text-rose-700 hover:bg-rose-50">✗ Reject</button>
     </div>
     <p class="mt-2 text-xs text-indigo-700">Send back lets the requester fix something and resubmit. Reject closes the request.</p>
@@ -130,7 +136,7 @@
       {% if req.po_number %}
       <dt class="text-slate-500">PO number</dt><dd class="col-span-2 font-semibold">{{ req.po_number }}</dd>
       <dt class="text-slate-500">Supplier</dt><dd class="col-span-2">{{ req.supplier_name or "–" }}</dd>
-      <dt class="text-slate-500">Expected delivery</dt><dd class="col-span-2">{{ req.expected_delivery or "–" }}</dd>
+      <dt class="text-slate-500">Expected delivery</dt><dd class="col-span-2">{{ req.expected_delivery | day if req.expected_delivery else "–" }}</dd>
       {% endif %}
     </dl>
   </section>
@@ -195,7 +201,7 @@
           <span class="shrink-0 rounded px-2 py-0.5 text-xs {% if a.kind == 'quote' %}bg-indigo-50 text-indigo-700{% elif a.kind == 'receipt' %}bg-emerald-50 text-emerald-700{% else %}bg-sky-50 text-sky-700{% endif %}">{{ kind_labels[a.kind] }}</span>
           <a href="/attachments/{{ a.id }}" class="text-indigo-700 hover:underline font-medium break-all">📎&#xFE0E; {{ a.original_name }}</a>
         </span>
-        <span class="text-slate-500">{{ a.size_bytes | filesize }} · added by {{ a.uploaded_by_name }}, {{ a.uploaded_at[:16] }}</span>
+        <span class="text-slate-500">{{ a.size_bytes | filesize }} · added by {{ a.uploaded_by_name }}, {{ a.uploaded_at | when }}</span>
       </li>
       {% endfor %}
     </ul>
@@ -216,7 +222,7 @@
           <div class="font-medium">{{ step_labels[a.step_type] }}: {{ a.approver_name }}</div>
           <div class="text-slate-500">
             {{ a.approver_role }} · limit {{ (a.approver_limit_pence // 100) | money if a.approver_limit_pence is not none else "no limit" }}
-            · <span class="capitalize">{{ a.decision }}</span>{% if a.decided_at %} {{ a.decided_at[:16] }}{% endif %}
+            · <span class="capitalize">{{ a.decision }}</span>{% if a.decided_at %} {{ a.decided_at | when }}{% endif %}
           </div>
           {% if a.comment %}<div class="text-slate-600 mt-1">“{{ a.comment }}”</div>{% endif %}
         </div>
@@ -237,7 +243,7 @@
       {% for e in events %}
       <li class="border-l-2 border-indigo-200 pl-3">
         <div class="font-medium">{{ e.action }}</div>
-        <div class="text-slate-500">{{ e.user_name or "System" }} · {{ e.at[:16] }}</div>
+        <div class="text-slate-500">{{ e.user_name or "System" }} · <span title="{{ e.at }} UTC">{{ e.at | when }}</span></div>
         {% if e.note %}<div class="text-slate-600 mt-1">{{ e.note }}</div>{% endif %}
       </li>
       {% endfor %}

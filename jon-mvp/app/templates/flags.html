@@ -22,7 +22,7 @@
       <li class="flex flex-wrap gap-x-2">
         <span class="shrink-0 rounded px-2 py-0.5 text-xs bg-amber-100 text-amber-900">⚠&#xFE0E; {{ rule_labels[f.rule] }}</span>
         <span>{{ f.reason }}</span>
-        <span class="text-xs text-slate-400">{{ f.created_at[:16] }}</span>
+        <span class="text-xs text-slate-400">{{ f.created_at | when }}</span>
       </li>
       {% endfor %}
     </ul>

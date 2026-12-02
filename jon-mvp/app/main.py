@@ -1,4 +1,5 @@
 """OneBuy web app: the pages and buttons live here."""
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
@@ -46,6 +47,41 @@ def status_colour(status):
     return STATUS_COLOURS.get(status, "bg-amber-100 text-amber-800")
 
 
+def when(text):
+    """Friendly date and time (Apple principle: craft).
+
+    '2026-11-27 17:00:00' -> 'Today, 5:00pm', 'Yesterday, 5:00pm',
+    '27 Nov, 5:00pm', or '27 Nov 2025' for other years. Times are stored in
+    UTC, which matches UK time in winter (an hour out in summer for now).
+    """
+    if not text:
+        return ""
+    try:
+        dt = datetime.strptime(text[:19], "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return text
+    now = datetime.utcnow()
+    clock = dt.strftime("%I:%M%p").lstrip("0").lower()
+    if dt.date() == now.date():
+        return "Today, " + clock
+    if dt.date() == (now - timedelta(days=1)).date():
+        return "Yesterday, " + clock
+    if dt.year == now.year:
+        return "{} {}, {}".format(dt.day, dt.strftime("%b"), clock)
+    return "{} {} {}".format(dt.day, dt.strftime("%b"), dt.year)
+
+
+def day(text):
+    """'2026-12-10' -> 'Thu 10 Dec 2026'."""
+    try:
+        dt = datetime.strptime(text, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return text or ""
+    return "{} {} {}".format(dt.strftime("%a"), dt.day, dt.strftime("%b %Y"))
+
+
+templates.env.filters["when"] = when
+templates.env.filters["day"] = day
 templates.env.filters["money"] = money
 templates.env.filters["pence"] = pence
 templates.env.filters["status_colour"] = status_colour
@@ -186,7 +222,7 @@ async def resubmit_request(request: Request, request_id: int):
         req, approvals, _ = workflow.get_request(request_id)
         return new_form(request, header, lines, str(e), status_code=400,
                         edit_req=_edit_context(req, approvals))
-    return RedirectResponse("/requests/{}".format(request_id), status_code=303)
+    return RedirectResponse("/requests/{}?done=resubmitted".format(request_id), status_code=303)
 
 
 @app.get("/requests/new")
@@ -223,11 +259,41 @@ async def create_request(request: Request):
                                              await files_from_form(form))
     except (workflow.ValidationError, workflow.WorkflowError) as e:
         return new_form(request, header, lines, str(e), status_code=400)
-    return RedirectResponse("/requests/{}".format(request_id), status_code=303)
+    return RedirectResponse("/requests/{}?done=raised".format(request_id), status_code=303)
+
+
+def done_message(done, req, current_step, action):
+    """What just happened and who's next (Apple principle: clear feedback).
+    Only known keys are used, so nothing from the URL is shown as-is."""
+    nxt = ("{} ({}) has been asked to approve it.".format(
+        current_step["approver_name"], workflow.STEP_LABELS[current_step["step_type"]].lower())
+        if current_step else "")
+    if done == "raised":
+        return "{} raised. {}".format(req["reference"], nxt)
+    if done == "resubmitted":
+        return "Changes sent. {}".format(nxt)
+    if done == "approved":
+        if current_step:
+            return "Approved. Next: {} ({}).".format(
+                current_step["approver_name"], workflow.STEP_LABELS[current_step["step_type"]].lower())
+        if req["status"] == workflow.AWAITING_ORDER:
+            return "Approved. That was the last approval, so procurement has been asked to order it."
+        return "Approved. That was the last approval, so {} can now buy it.".format(req["requester_name"])
+    if done == "rejected":
+        return "Rejected. {} has been told why.".format(req["requester_name"])
+    if done == "returned":
+        return "Sent back to {} for changes.".format(req["requester_name"])
+    if done == "updated":
+        text = "Done. This request is now \u201c{}\u201d.".format(req["status"])
+        if action:
+            who = req["requester_name"] if action["actor"] == workflow.REQUESTER else action["actor"]
+            text += " Next: {} ({}).".format(action["label"].lower(), who)
+        return text
+    return ""
 
 
 @app.get("/requests/{request_id}")
-def request_detail(request: Request, request_id: int, error: str = ""):
+def request_detail(request: Request, request_id: int, error: str = "", done: str = ""):
     req, approvals, events = workflow.get_request(request_id)
     if req is None:
         raise HTTPException(status_code=404, detail="Request not found")
@@ -249,6 +315,7 @@ def request_detail(request: Request, request_id: int, error: str = ""):
         "step_labels": workflow.STEP_LABELS,
         "current_step": workflow.current_approval(approvals),
         "error": error,
+        "done_message": done_message(done, req, workflow.current_approval(approvals), action),
     })
 
 
@@ -260,7 +327,7 @@ def decide(request: Request, request_id: int,
         workflow.decide(request_id, current_user(request)["id"], decision, comment)
     except workflow.WorkflowError as e:
         return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
-    return RedirectResponse(url, status_code=303)
+    return RedirectResponse(url + "?done=" + decision, status_code=303)
 
 
 @app.post("/requests/{request_id}/advance")
@@ -274,7 +341,7 @@ async def advance(request: Request, request_id: int):
                          await files_from_form(form, "files"))
     except workflow.WorkflowError as e:
         return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
-    return RedirectResponse(url, status_code=303)
+    return RedirectResponse(url + "?done=updated", status_code=303)
 
 
 @app.get("/attachments/{attachment_id}")

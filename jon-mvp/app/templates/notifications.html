@@ -13,7 +13,7 @@
     <span class="mt-1.5 w-2 h-2 shrink-0 rounded-full {% if not n.read %}bg-indigo-600{% else %}bg-transparent{% endif %}"></span>
     <div class="text-sm">
       <a href="/requests/{{ n.request_id }}" class="hover:underline">{{ n.message }}</a>
-      <div class="text-slate-500 text-xs mt-0.5">{{ n.created_at[:16] }}</div>
+      <div class="text-slate-500 text-xs mt-0.5">{{ n.created_at | when }}</div>
     </div>
   </li>
   {% endfor %}
