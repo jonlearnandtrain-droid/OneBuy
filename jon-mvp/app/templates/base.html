@@ -9,6 +9,8 @@
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
+  {# Accessibility: lets keyboard and screen-reader users jump past the menus #}
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-indigo-700 focus:shadow-lg">Skip to main content</a>
   <div class="{% if theme == 'minimal' %}bg-[#e8e8ed] text-[#1d1d1f]{% else %}bg-ink text-slate-100{% endif %} text-sm">
     <form method="post" action="/act-as" class="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center gap-2">
       <label for="act-as" class="font-medium">Acting as</label>
@@ -19,31 +21,31 @@
         {% endfor %}
       </select>
       <noscript><button class="underline">Switch</button></noscript>
-      <span class="{% if theme == 'minimal' %}text-[#6e6e73]{% else %}text-slate-400{% endif %} text-xs">Demo only: no real login yet</span>
+      <span class="{% if theme == 'minimal' %}text-[#515154]{% else %}text-slate-400{% endif %} text-xs">Demo only: no real login yet</span>
     </form>
   </div>
   <header class="{% if theme == 'minimal' %}sticky top-0 z-40 bg-white/70 backdrop-blur-xl backdrop-saturate-150 border-b border-black/5{% else %}bg-white border-b border-slate-200{% endif %}">
     <div class="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
       {% if theme == 'minimal' %}<a href="/" class="text-xl font-semibold tracking-tight text-[#1d1d1f]">OneBuy</a>{% else %}<a href="/" class="text-2xl tracking-tight text-slate-900"><span class="font-light">One</span><span class="font-bold">Buy</span><span class="text-indigo-600 font-bold">.</span></a>{% endif %}
       <nav class="flex items-center gap-4 text-sm">
-        <a href="/" class="text-slate-600 hover:text-indigo-700">Requests</a>
-        <a href="/notifications" class="relative text-slate-600 hover:text-indigo-700">
+        <a href="/" {% if request.url.path == "/" %}aria-current="page" {% endif %}class="text-slate-600 hover:text-indigo-700">Requests</a>
+        <a href="/notifications" {% if request.url.path == "/notifications" %}aria-current="page" {% endif %}class="relative text-slate-600 hover:text-indigo-700">
           Notifications
-          {% if unread %}<span class="absolute -top-2 -right-4 min-w-[1.25rem] h-5 px-1 rounded-full bg-rose-500 text-white text-xs flex items-center justify-center">{{ unread }}</span>{% endif %}
+          {% if unread %}<span class="absolute -top-2 -right-4 min-w-[1.25rem] h-5 px-1 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center">{{ unread }}<span class="sr-only"> unread</span></span>{% endif %}
         </a>
-        <a href="/metrics" class="text-slate-600 hover:text-indigo-700 pl-2">Metrics</a>
+        <a href="/metrics" {% if request.url.path == "/metrics" %}aria-current="page" {% endif %}class="text-slate-600 hover:text-indigo-700 pl-2">Metrics</a>
         {% if flag_count is not none %}
-        <a href="/flags" class="relative text-slate-600 hover:text-indigo-700">
+        <a href="/flags" {% if request.url.path == "/flags" %}aria-current="page" {% endif %}class="relative text-slate-600 hover:text-indigo-700">
           Flags
-          {% if flag_count %}<span class="absolute -top-2 -right-4 min-w-[1.25rem] h-5 px-1 rounded-full bg-amber-500 text-white text-xs flex items-center justify-center">{{ flag_count }}</span>{% endif %}
+          {% if flag_count %}<span class="absolute -top-2 -right-4 min-w-[1.25rem] h-5 px-1 rounded-full bg-amber-700 text-white text-xs flex items-center justify-center">{{ flag_count }}<span class="sr-only"> flagged</span></span>{% endif %}
         </a>
         {% endif %}
-        <a href="/setup" class="text-slate-600 hover:text-indigo-700 {% if flag_count is not none %}pl-2{% endif %}">Setup</a>
-        <a href="/requests/new" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700">New request</a>
+        <a href="/setup" {% if request.url.path == "/setup" %}aria-current="page" {% endif %}class="text-slate-600 hover:text-indigo-700 {% if flag_count is not none %}pl-2{% endif %}">Setup</a>
+        <a href="/requests/new" {% if request.url.path == "/requests/new" %}aria-current="page" {% endif %}class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700">New request</a>
       </nav>
     </div>
   </header>
-  <main class="max-w-5xl mx-auto px-4 py-8">
+  <main id="main" tabindex="-1" class="max-w-5xl mx-auto px-4 py-8 focus:outline-none">
     {% block content %}{% endblock %}
   </main>
 </body>

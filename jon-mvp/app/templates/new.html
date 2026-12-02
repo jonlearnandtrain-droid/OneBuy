@@ -21,7 +21,7 @@
 {% endif %}
 
 {% if error %}
-<div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
+<div role="alert" class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
 {% endif %}
 
 <form id="request-form" method="post" enctype="multipart/form-data"
@@ -34,15 +34,15 @@
     <div class="grid gap-4 md:grid-cols-3">
       <label class="block md:col-span-2">
         <span class="text-sm font-medium">Request title *</span>
-        <input name="title" value="{{ form.title or '' }}" placeholder="e.g. Server room refresh" class="{{ input }}">
+        <input name="title" aria-required="true" value="{{ form.title or '' }}" placeholder="e.g. Server room refresh" class="{{ input }}">
       </label>
       <label class="block">
         <span class="text-sm font-medium">Cost centre *</span>
-        <input name="cost_centre" value="{{ form.cost_centre or '' }}" placeholder="e.g. INF-001" class="{{ input }}">
+        <input name="cost_centre" aria-required="true" value="{{ form.cost_centre or '' }}" placeholder="e.g. INF-001" class="{{ input }}">
       </label>
       <label class="block md:col-span-3">
         <span class="text-sm font-medium">Justification *</span>
-        <textarea name="justification" rows="2" placeholder="Why is this needed?" class="{{ input }}">{{ form.justification or '' }}</textarea>
+        <textarea name="justification" aria-required="true" rows="2" placeholder="Why is this needed?" class="{{ input }}">{{ form.justification or '' }}</textarea>
       </label>
     </div>
   </section>
@@ -76,7 +76,7 @@
       {% endfor %}
     </ul>
     {% endif %}
-    <input type="file" name="quotes" multiple accept="{{ upload.accept }}"
+    <input type="file" name="quotes" multiple aria-label="Supplier quote files" accept="{{ upload.accept }}"
            class="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:text-indigo-700 hover:file:bg-indigo-100">
     {% if error %}<p class="mt-2 text-xs text-rose-700">If you'd chosen files, please choose them again (browsers clear them when a form has a problem).</p>{% endif %}
   </section>
@@ -99,7 +99,7 @@
       </div>
     </div>
     <!-- R4: live approval route, refreshed as you type -->
-    <div id="route-preview" class="mt-4 rounded-lg bg-indigo-50 border border-indigo-100 p-4"
+    <div id="route-preview" aria-live="polite" class="mt-4 rounded-lg bg-indigo-50 border border-indigo-100 p-4"
          hx-post="/requests/preview" hx-include="#request-form"
          hx-trigger="load, input from:#request-form delay:400ms, linechange from:body">
       <span class="text-sm text-slate-500">Working out the approval route…</span>

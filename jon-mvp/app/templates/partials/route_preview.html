@@ -4,7 +4,7 @@
   {% if p.error %}
     <p class="text-rose-700">{{ p.error }}</p>
   {% elif not p.steps %}
-    <p class="text-slate-500">Add a price and quantity to see the approval route.</p>
+    <p class="text-slate-600">Add a price and quantity to see the approval route.</p>
   {% else %}
     <ol class="flex flex-wrap items-center gap-2">
       {% for label, name, role in p.steps %}
@@ -14,7 +14,7 @@
           <span class="font-medium">{{ name }}</span>
           <span class="text-xs text-slate-500">· {{ role }}</span>
         </span>
-        <span class="text-slate-400">→</span>
+        <span class="text-slate-500" aria-hidden="true">→</span>
       </li>
       {% endfor %}
       <li>

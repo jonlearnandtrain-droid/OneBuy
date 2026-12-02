@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block title %}Requests · OneBuy{% endblock %}
 
 {% macro request_table(rows, empty_text, link_href=None, link_text=None) %}
 {% if rows %}
@@ -67,7 +68,7 @@
 <section class="mb-10">
   <h2 class="text-lg font-semibold mb-3 flex items-center gap-2">
     Waiting for me
-    {% if waiting %}<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-xs">{{ waiting | length }}</span>{% endif %}
+    {% if waiting %}<span class="px-2 py-0.5 rounded-full bg-amber-700 text-white text-xs">{{ waiting | length }}</span>{% endif %}
   </h2>
   {{ request_table(waiting, "All clear. Nothing needs your approval right now.") }}
 </section>

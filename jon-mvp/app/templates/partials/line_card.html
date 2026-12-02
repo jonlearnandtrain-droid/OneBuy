@@ -18,15 +18,15 @@
     </label>
     <label class="block md:col-span-4">
       <span class="text-xs font-medium text-slate-600">Item name *</span>
-      <input name="item_name" value="{{ line.item_name or '' }}" class="{{ input }}">
+      <input name="item_name" aria-required="true" value="{{ line.item_name or '' }}" class="{{ input }}">
     </label>
     <label class="block md:col-span-2">
       <span class="text-xs font-medium text-slate-600">Price per unit, ex VAT (£) *</span>
-      <input name="unit_price" inputmode="decimal" placeholder="0.00" value="{{ line.unit_price or '' }}" class="price {{ input }}">
+      <input name="unit_price" aria-required="true" inputmode="decimal" placeholder="0.00" value="{{ line.unit_price or '' }}" class="price {{ input }}">
     </label>
     <label class="block md:col-span-2">
       <span class="text-xs font-medium text-slate-600">Quantity *</span>
-      <input name="quantity" type="number" min="1" step="1" value="{{ line.quantity or 1 }}" class="qty {{ input }}">
+      <input name="quantity" aria-required="true" type="number" min="1" step="1" value="{{ line.quantity or 1 }}" class="qty {{ input }}">
     </label>
     <div class="md:col-span-2 flex flex-col justify-end">
       <span class="text-xs font-medium text-slate-600">Line total (ex VAT)</span>
