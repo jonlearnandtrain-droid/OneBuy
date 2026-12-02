@@ -38,7 +38,7 @@ cd ~/OneBuy/jon-mvp
 - **Acting as** (purple bar at the top): switch between demo users. There's no
   real login yet.
 - **Home:** Waiting for me, My requests and All requests, with CSV downloads.
-- **New request:** fill in the item; the total and route are worked out for you.
+- **New request:** add one or more item lines; the total and route are worked out for you.
 - **Request page:** the approval route, the timeline, and an action box when
   it's your turn.
 - **Notifications:** simulated emails (also written to `notifications.log`).
@@ -64,11 +64,10 @@ All limits are in [`app/config.py`](app/config.py).
 | `app/notifier.py` | Notifications (swap `send_email()` for real email later) |
 | `app/db.py` | Database tables and demo users |
 | `app/templates/` | The HTML pages |
-| `tests/test_workflow.py` | 20 tests for the rules |
+| `tests/test_workflow.py` | 30 tests for the rules |
 
 ## Known limits (MVP)
 
 - No real login: anyone can act as anyone.
-- Nothing stops someone approving their own request.
-- One demo user per role.
+- One demo user per role. Nobody can approve their own request (R2).
 - Python 3.7 on this Mac, so packages are pinned to older versions.

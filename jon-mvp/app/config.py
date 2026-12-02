@@ -26,6 +26,9 @@ FINANCE_LIMITS = [
     ("Deputy Director (Finance)", None),
 ]
 
+# Types of line on a purchase request.
+LINE_TYPES = ["Hardware", "Software", "Services", "Consumables", "Other"]
+
 # Other roles in the process (no approval limits).
 OTHER_ROLES = ["Engineer", "Procurement", "Goods-in"]
 

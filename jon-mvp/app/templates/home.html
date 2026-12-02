@@ -7,7 +7,7 @@
     <thead class="text-left text-slate-500 bg-slate-50">
       <tr>
         <th class="px-4 py-2">Ref</th>
-        <th class="px-4 py-2">Item</th>
+        <th class="px-4 py-2">Request</th>
         <th class="px-4 py-2 text-right">Total</th>
         <th class="px-4 py-2 hidden lg:table-cell">Requester</th>
         <th class="px-4 py-2">Status</th>
@@ -18,7 +18,7 @@
       {% for r in rows %}
       <tr class="border-t border-slate-100 hover:bg-slate-50">
         <td class="px-4 py-2 whitespace-nowrap"><a class="text-indigo-700 font-medium hover:underline" href="/requests/{{ r.id }}">{{ r.reference }}</a></td>
-        <td class="px-4 py-2">{{ r.item_name }}</td>
+        <td class="px-4 py-2">{{ r.title }} <span class="text-xs text-slate-500 whitespace-nowrap">({{ r.line_count }} item{{ "s" if r.line_count != 1 }})</span>{% if r.po_number %}<div class="text-xs text-slate-500">PO {{ r.po_number }}</div>{% endif %}</td>
         <td class="px-4 py-2 text-right tabular-nums whitespace-nowrap">{{ r.total_pence | pence }}</td>
         <td class="px-4 py-2 hidden lg:table-cell">{{ r.requester_name }}</td>
         <td class="px-4 py-2"><span class="inline-block px-2 py-0.5 rounded-full text-xs font-medium {{ r.status | status_colour }}">{{ r.status }}</span></td>

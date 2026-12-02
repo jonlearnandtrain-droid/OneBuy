@@ -13,21 +13,32 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE TABLE IF NOT EXISTS requests (
+    id                INTEGER PRIMARY KEY,
+    reference         TEXT UNIQUE,
+    requester_id      INTEGER NOT NULL REFERENCES users(id),
+    title             TEXT NOT NULL,
+    cost_centre       TEXT NOT NULL,
+    justification     TEXT NOT NULL,
+    total_pence       INTEGER NOT NULL,     -- sum of all line totals
+    route             TEXT NOT NULL,        -- 'procurement' or 'self'
+    status            TEXT NOT NULL,
+    po_number         TEXT,                 -- entered by procurement
+    supplier_name     TEXT,
+    expected_delivery TEXT,                 -- YYYY-MM-DD
+    created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS request_lines (
     id               INTEGER PRIMARY KEY,
-    reference        TEXT UNIQUE,
-    requester_id     INTEGER NOT NULL REFERENCES users(id),
+    request_id       INTEGER NOT NULL REFERENCES requests(id),
+    line_no          INTEGER NOT NULL,
+    line_type        TEXT NOT NULL,
     item_name        TEXT NOT NULL,
     sku              TEXT,
     description      TEXT,
     unit_price_pence INTEGER NOT NULL,
     quantity         INTEGER NOT NULL,
-    total_pence      INTEGER NOT NULL,
-    cost_centre      TEXT NOT NULL,
-    justification    TEXT NOT NULL,
-    route            TEXT NOT NULL,        -- 'procurement' or 'self'
-    status           TEXT NOT NULL,
-    supplier_ref     TEXT,
-    created_at       TEXT NOT NULL DEFAULT (datetime('now'))
+    line_total_pence INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS approvals (
@@ -64,21 +75,25 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 """
 
-# Demo users: (name, role title, line manager's name)
+# Demo users: (name, role title, line manager's name).
+# Everyone has a line manager so anyone can raise a request.
 DEMO_USERS = [
-    ("Sam Senior", "Senior Engineer", None),
+    ("Sam Senior", "Senior Engineer", "Lee Lead"),
     ("Alex Engineer", "Engineer", "Sam Senior"),
-    ("Lee Lead", "Lead Engineer", None),
-    ("Pat Principal", "Principal Engineer", None),
-    ("Chris Chief", "Chief/Head Engineer", None),
-    ("Dana Deputy", "Deputy Director", None),
+    ("Lee Lead", "Lead Engineer", "Pat Principal"),
+    ("Pat Principal", "Principal Engineer", "Chris Chief"),
+    ("Chris Chief", "Chief/Head Engineer", "Dana Deputy"),
+    ("Dana Deputy", "Deputy Director", "Drew Director"),
     ("Drew Director", "Director", None),
-    ("Sian Finance", "Senior Finance Partner", None),
-    ("Leo Finance", "Lead Finance Partner", None),
-    ("Dee Finance", "Deputy Director (Finance)", None),
-    ("Priya Procurement", "Procurement", None),
-    ("Gus Goods-in", "Goods-in", None),
+    ("Sian Finance", "Senior Finance Partner", "Lee Lead"),
+    ("Leo Finance", "Lead Finance Partner", "Pat Principal"),
+    ("Dee Finance", "Deputy Director (Finance)", "Dana Deputy"),
+    ("Priya Procurement", "Procurement", "Sam Senior"),
+    ("Gus Goods-in", "Goods-in", "Sam Senior"),
 ]
+
+ALL_TABLES = ["notifications", "events", "approvals", "request_lines",
+              "requests", "users"]
 
 
 def get_conn():
@@ -105,9 +120,23 @@ def seed_users(conn):
             )
 
 
+def _is_old_schema(conn):
+    """True if the database was made by version 1 (single-item requests)."""
+    cols = [r["name"] for r in conn.execute("PRAGMA table_info(requests)")]
+    return bool(cols) and "title" not in cols
+
+
 def init_db():
-    """Create tables and demo users if they don't exist yet."""
+    """Create tables and demo users if they don't exist yet.
+
+    A version 1 database is wiped and rebuilt (demo data only).
+    """
     with get_conn() as conn:
+        if _is_old_schema(conn):
+            conn.execute("PRAGMA foreign_keys = OFF")
+            for table in ALL_TABLES:
+                conn.execute("DROP TABLE IF EXISTS {}".format(table))
+            conn.execute("PRAGMA foreign_keys = ON")
         conn.executescript(SCHEMA)
         seed_users(conn)
 
@@ -118,7 +147,7 @@ def reset_demo_data():
     Reference numbers start again at OB-0001.
     """
     with get_conn() as conn:
-        for table in ("notifications", "events", "approvals", "requests"):
+        for table in ALL_TABLES[:-1]:  # everything except users
             conn.execute("DELETE FROM {}".format(table))
 
 

@@ -92,12 +92,20 @@ class DecisionTests(unittest.TestCase):
                 "SELECT message FROM notifications WHERE to_user_id = ? ORDER BY id",
                 (self.users[name],))]
 
-    def raise_request(self, price, qty=1):
-        return workflow.create_request(self.users["Alex Engineer"], {
-            "item_name": "Thing", "cost_centre": "INF-001",
-            "justification": "Needed", "unit_price": str(price),
-            "quantity": str(qty),
-        })
+    def raise_request(self, price, qty=1, requester="Alex Engineer", lines=None):
+        """Raise a request with one line (or the given lines)."""
+        if lines is None:
+            lines = [{"line_type": "Hardware", "item_name": "Thing",
+                      "unit_price": str(price), "quantity": str(qty)}]
+        return workflow.create_request(
+            self.users[requester],
+            {"title": "Test request", "cost_centre": "INF-001",
+             "justification": "Needed"},
+            lines)
+
+    def route(self, request_id):
+        """The approvers' names in order."""
+        return [a["approver_name"] for a in workflow.get_request(request_id)[1]]
 
     def status(self, request_id):
         return workflow.get_request(request_id)[0]["status"]
@@ -138,22 +146,22 @@ class DecisionTests(unittest.TestCase):
         rid = self.raise_request(150_000, 2)
         for name in ("Sam Senior", "Chris Chief", "Leo Finance"):
             workflow.decide(rid, self.users[name], "approved")
-        with self.assertRaises(workflow.WorkflowError):  # supplier ref needed
+        with self.assertRaises(workflow.WorkflowError):  # PO number needed
             workflow.advance(rid, self.users["Priya Procurement"])
-        workflow.advance(rid, self.users["Priya Procurement"], supplier_ref="PO-123")
+        workflow.advance(rid, self.users["Priya Procurement"], po_number="PO-123")
         self.assertEqual(self.status(rid), workflow.ORDERED)
         workflow.advance(rid, self.users["Gus Goods-in"])
         self.assertEqual(self.status(rid), workflow.RECEIVED_AT_OFFICE)
         workflow.advance(rid, self.users["Alex Engineer"])
         self.assertEqual(self.status(rid), workflow.DELIVERED)
-        self.assertEqual(workflow.get_request(rid)[0]["supplier_ref"], "PO-123")
+        self.assertEqual(workflow.get_request(rid)[0]["po_number"], "PO-123")
 
     def test_750_self_purchase_skips_procurement(self):
         rid = self.raise_request(375, 2)
         workflow.decide(rid, self.users["Sam Senior"], "approved")
         workflow.decide(rid, self.users["Sian Finance"], "approved")
         with self.assertRaises(workflow.WorkflowError):  # procurement can't act
-            workflow.advance(rid, self.users["Priya Procurement"], supplier_ref="X")
+            workflow.advance(rid, self.users["Priya Procurement"], po_number="X")
         workflow.advance(rid, self.users["Alex Engineer"])
         self.assertEqual(self.status(rid), workflow.BOUGHT)
 
@@ -161,7 +169,7 @@ class DecisionTests(unittest.TestCase):
         rid = self.raise_request(5_000)
         workflow.decide(rid, self.users["Sam Senior"], "approved")
         workflow.decide(rid, self.users["Sian Finance"], "approved")
-        workflow.advance(rid, self.users["Priya Procurement"], supplier_ref="PO-9")
+        workflow.advance(rid, self.users["Priya Procurement"], po_number="PO-9")
         with self.assertRaises(workflow.WorkflowError):
             workflow.advance(rid, self.users["Alex Engineer"])
 
@@ -181,19 +189,120 @@ class DecisionTests(unittest.TestCase):
         self.raise_request(375, 2)
         self.raise_request(150_000, 2)
         rows = list(csv.reader(io.StringIO(workflow.export_csv())))
+        col = {name: i for i, name in enumerate(workflow.CSV_HEADERS)}
         self.assertEqual(rows[0], workflow.CSV_HEADERS)
         self.assertEqual([r[0] for r in rows[1:]], ["OB-0001", "OB-0002"])
-        self.assertEqual(rows[2][8], "300000.00")
-        self.assertIn("Sam Senior (Senior Engineer): pending", rows[2][14])
+        self.assertEqual(rows[2][col["Request total (£)"]], "300000.00")
+        self.assertIn("Sam Senior (Senior Engineer): pending", rows[2][col["Approvals"]])
+
+    def test_csv_has_one_row_per_line(self):
+        import csv
+        import io
+        self.raise_request(0, lines=[
+            {"line_type": "Hardware", "item_name": "Server", "unit_price": "5000", "quantity": "2"},
+            {"line_type": "Software", "item_name": "Licence", "unit_price": "250", "quantity": "4"},
+        ])
+        rows = list(csv.reader(io.StringIO(workflow.export_csv())))
+        col = {name: i for i, name in enumerate(workflow.CSV_HEADERS)}
+        self.assertEqual(len(rows), 3)  # header + 2 lines
+        self.assertEqual([r[col["Item"]] for r in rows[1:]], ["Server", "Licence"])
+        self.assertEqual([r[col["Line total (£)"]] for r in rows[1:]], ["10000.00", "1000.00"])
+        self.assertEqual(rows[1][col["Request total (£)"]], "11000.00")
 
     def test_csv_export_blocks_spreadsheet_formulas(self):
         import csv
         import io
-        workflow.create_request(self.users["Alex Engineer"], {
-            "item_name": "=HYPERLINK(\"http://evil\")", "cost_centre": "X",
-            "justification": "x", "unit_price": "10", "quantity": "1"})
+        self.raise_request(0, lines=[{"line_type": "Other",
+                                      "item_name": "=HYPERLINK(\"http://evil\")",
+                                      "unit_price": "10", "quantity": "1"}])
         rows = list(csv.reader(io.StringIO(workflow.export_csv())))
-        self.assertTrue(rows[1][3].startswith("'="))
+        self.assertTrue(rows[1][workflow.CSV_HEADERS.index("Item")].startswith("'="))
+
+    # ----- R1: multiple lines -----
+
+    def test_multi_line_total_drives_approval_route(self):
+        rid = self.raise_request(0, lines=[
+            {"line_type": "Hardware", "item_name": "Server", "unit_price": "15000", "quantity": "4"},
+            {"line_type": "Software", "item_name": "Licence", "unit_price": "1000", "quantity": "15"},
+        ])  # £60,000 + £15,000 = £75,000
+        req = workflow.get_request(rid)[0]
+        self.assertEqual(req["total_pence"], pounds(75_000))
+        self.assertEqual(req["route"], "procurement")
+        self.assertEqual(self.route(rid), ["Sam Senior", "Lee Lead", "Sian Finance"])
+        self.assertEqual([l["item_name"] for l in workflow.get_lines(rid)],
+                         ["Server", "Licence"])
+
+    def test_small_lines_adding_up_to_1000_go_to_procurement(self):
+        rid = self.raise_request(0, lines=[
+            {"line_type": "Consumables", "item_name": "Cables", "unit_price": "500", "quantity": "1"},
+            {"line_type": "Consumables", "item_name": "Labels", "unit_price": "500", "quantity": "1"},
+        ])
+        self.assertEqual(workflow.get_request(rid)[0]["route"], "procurement")
+
+    def test_blank_lines_are_ignored_but_one_line_is_needed(self):
+        rid = self.raise_request(0, lines=[
+            {"line_type": "Hardware", "item_name": "Mouse", "unit_price": "20", "quantity": "1"},
+            {"line_type": "Hardware", "item_name": "", "unit_price": "", "quantity": "1"},
+        ])
+        self.assertEqual(len(workflow.get_lines(rid)), 1)
+        with self.assertRaises(workflow.ValidationError):
+            self.raise_request(0, lines=[{"line_type": "Hardware", "quantity": "1"}])
+
+    def test_bad_line_says_which_line(self):
+        with self.assertRaises(workflow.ValidationError) as ctx:
+            self.raise_request(0, lines=[
+                {"line_type": "Hardware", "item_name": "Mouse", "unit_price": "20", "quantity": "1"},
+                {"line_type": "Hardware", "item_name": "Desk", "unit_price": "abc", "quantity": "1"},
+            ])
+        self.assertIn("Line 2", str(ctx.exception))
+
+    def test_request_needs_a_title(self):
+        with self.assertRaises(workflow.ValidationError):
+            workflow.create_request(self.users["Alex Engineer"],
+                                    {"cost_centre": "X", "justification": "Y"},
+                                    [{"line_type": "Other", "item_name": "Z",
+                                      "unit_price": "1", "quantity": "1"}])
+
+    # ----- R2: no self-approval -----
+
+    def test_requester_is_never_an_approver(self):
+        # Sian (Senior Finance Partner) raises £50k: she can't be the finance
+        # approver, so it goes to the next finance role up (Leo).
+        # (Her line manager Lee's £100k limit covers it, so no extra approver.)
+        rid = self.raise_request(50_000, requester="Sian Finance")
+        self.assertEqual(self.route(rid), ["Lee Lead", "Leo Finance"])
+        self.assertNotIn("Sian Finance", self.route(rid))
+
+    def test_requester_cannot_approve_own_request(self):
+        rid = self.raise_request(50_000, requester="Sian Finance")
+        workflow.decide(rid, self.users["Lee Lead"], "approved")
+        with self.assertRaises(workflow.WorkflowError) as ctx:
+            workflow.decide(rid, self.users["Sian Finance"], "approved")
+        self.assertIn("own request", str(ctx.exception))
+
+    def test_same_person_never_approves_twice(self):
+        # Lee (Lead Engineer) raises £300k. His line manager is Pat (Principal,
+        # £250k), so a Chief/Head Engineer is added; nobody appears twice.
+        rid = self.raise_request(300_000, requester="Lee Lead")
+        route = self.route(rid)
+        self.assertEqual(route, ["Pat Principal", "Chris Chief", "Leo Finance"])
+        self.assertEqual(len(route), len(set(route)))
+
+    # ----- R9: PO details -----
+
+    def test_po_details_are_saved(self):
+        rid = self.raise_request(5_000)
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        workflow.decide(rid, self.users["Sian Finance"], "approved")
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.advance(rid, self.users["Priya Procurement"], po_number="PO-1",
+                             expected_delivery="next week")
+        workflow.advance(rid, self.users["Priya Procurement"], po_number="PO-777",
+                         supplier_name="Acme Ltd", expected_delivery="2026-12-20")
+        req = workflow.get_request(rid)[0]
+        self.assertEqual((req["po_number"], req["supplier_name"], req["expected_delivery"]),
+                         ("PO-777", "Acme Ltd", "2026-12-20"))
+        self.assertIn("PO-777", self.inbox("Alex Engineer")[-1])
 
     def test_csv_my_requests_only(self):
         self.raise_request(10)

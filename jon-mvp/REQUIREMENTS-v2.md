@@ -1,0 +1,435 @@
+# OneBuy – requirements for version 2
+
+Jon's list of what to change or add, based on using the MVP.
+Fill this in, then hand it back to Claude to plan and build.
+
+**Priority key (MoSCoW)**
+- **Must:** needed for the 15:00 demo
+- **Should:** important, do next
+- **Could:** nice to have
+- **Won't (for now):** agreed not to do yet
+
+**Size key** (Claude's estimate): **S** < 30 min · **M** 30–60 min · **L** > 1 hour.
+⚠️ marks a change to the approval rules or the data model, which ripples
+through the app, its tests and the CSV.
+
+---
+
+## Summary
+
+Priorities marked *(suggested)* are Claude's suggestions for Jon to confirm.
+
+| # | Requirement | Priority | Size |
+|---|---|---|---|
+| R1 | Multiple lines per request | ✅ Done | L ⚠️ |
+| R2 | Stop self-approval | ✅ Done | S |
+| R3 | Send back for changes | Should *(suggested)* | M ⚠️ |
+| R4 | Live approval route preview | Should *(suggested)* | S–M |
+| R5 | Move the cost centre field | ✅ Done | S |
+| R6 | Charge to several cost centres | Should *(suggested)* | M–L ⚠️ |
+| R7 | Attach the supplier quote | Should *(suggested)* | M |
+| R8 | Attach a receipt / proof of delivery | Could *(suggested)* | S (after R7) |
+| R9 | PO number field for procurement | ✅ Done | S |
+| R10 | Show prices ex VAT, VAT and total | Should *(suggested)* | M ⚠️ |
+| R11 | Auto-fill lines from a quote (AI) | Won't for now *(stretch)* | XL |
+| R12 | Look and feel inspired by u.cisco.com | Could *(suggested)* | M |
+| R13 | Metrics page: what's being bought | Could *(suggested)* | M |
+| R14 | Spot possible fraud, alert Deputy Director | Could *(suggested)* | L |
+
+---
+
+## R1 – Multiple lines per purchase request ⚠️
+
+**User story**
+As a requester, I want to add several items (lines) to one purchase request,
+so that I can raise everything I need for one piece of work in one go,
+and it's approved once.
+
+**What it means (draft – suggestion, please correct)**
+- A request has a **header**: requester, cost centre, justification, and
+  maybe a title (e.g. "Server room refresh").
+- A request has **one or more lines**. Each line has: line type, item name,
+  SKU/part number, description, price per unit, quantity, line total.
+- The **request total** is the sum of all line totals.
+- On the form you can **add** and **remove** lines before submitting, and
+  the request total updates as you type.
+
+**Acceptance criteria (how we'll know it works)**
+- [ ] I can add at least 10 lines to a request and remove any of them before submitting.
+- [ ] Each line shows its own total, and the request total is the sum of the lines.
+- [ ] A request can't be submitted with no lines, or with a line missing item, price or quantity.
+- [ ] The request page shows all lines in a table with the request total.
+- [ ] The approval route is worked out from the request total (same limits as now).
+- [ ] The CSV export includes the lines (see question 6).
+- [ ] Existing tests still pass, and new tests cover a multi-line request.
+
+**Questions for Jon** (your answers change how this is built)
+1. **Line types:** which types exist? *Suggestion:* Hardware, Software,
+   Services, Consumables, Other. Do you need any others?
+2. **Approval:** is approval based on the **request total**? *Assumed yes.*
+   Or do some types need different or extra approvers (e.g. software needs IT
+   security sign-off)?
+3. **Who buys it:** can one request mix routes? For example, a £50 cable
+   bought locally and a £40k server through procurement in the same request.
+   Or is the £1,000 rule applied to the **request total**? *Assumed:
+   request total.*
+4. **Ordering and delivery:** are lines ordered and delivered **together**
+   (simplest), or can each line have its own supplier, order reference and
+   delivery? *Suggestion for now: together.*
+5. **Cost centre:** one per request (as now), or per line?
+6. **CSV:** one row per **line** (better for finance analysis) or one row per
+   **request** with the lines squashed together? *Suggestion: one row per line.*
+7. **Supplier:** should each line (or the request) have a preferred supplier field?
+8. **Old requests:** fine to reset the demo data? *Assumed yes. It's
+   only test data.*
+
+**Notes on size** ⚠️
+- New `request_lines` table; price, quantity and SKU move off `requests`.
+- The form needs "add line" and "remove line" (htmx handles this nicely).
+- The request page, home lists, CSV and tests all change.
+- If question 2, 3 or 4 is answered "per line", this grows from **L** to
+  **XL**. Keep it per request for the 15:00 demo.
+
+**Priority:** ? **Size:** L
+
+---
+
+## R2 – Stop self-approval
+
+**User story**
+As the business, I want nobody to approve their own request, so that every
+purchase is checked by someone else.
+
+**Acceptance criteria**
+- [ ] If the requester would be an approver on their own request, the next
+      eligible person approves instead (e.g. a Senior Engineer's own request
+      goes to their line manager or the next role up).
+- [ ] Nobody can approve the same request twice (line manager and business
+      unit approver must be different people).
+- [ ] The app refuses an approval from the requester even if they try a
+      direct link.
+- [ ] Tests cover each of the above.
+
+**Questions**
+- If the requester is a Senior Engineer raising £5k (within their own
+  limit), who approves: their line manager, or the next role up? *Suggested:
+  their line manager.*
+
+**Priority:** Must *(suggested)* · **Size:** S
+
+---
+
+## R3 – Send back for changes ⚠️
+
+**User story**
+As an approver, I want to send a request back to the requester with a
+comment, so that small problems can be fixed without rejecting it.
+
+**Acceptance criteria**
+- [ ] Approvers get a third button, **Send back**, which needs a comment.
+- [ ] The request goes to a new status, **Returned for changes**, and the
+      requester is notified with the comment.
+- [ ] The requester can edit the request and resubmit it.
+- [ ] On resubmission the approval route is worked out again (the total may
+      have changed), and previous approvals are cleared.
+- [ ] The timeline shows the send-back and the resubmission.
+
+**Questions**
+- After resubmitting, should approval start again from the line manager?
+  *Suggested: yes, as the request may have changed.*
+
+**Priority:** Should *(suggested)* · **Size:** M (needs an edit form)
+
+---
+
+## R4 – Live approval route preview
+
+**User story**
+As a requester, I want to see who will need to approve my request while I
+fill it in, so that I know how long it might take and who to chase.
+
+**Acceptance criteria**
+- [ ] As the total changes, the form shows the route, e.g.
+      "Sam Senior → Chris Chief → Leo Finance → procurement".
+- [ ] It shows whether it will be self-purchase (under £1,000) or procurement.
+- [ ] It updates within a second of typing, with no page reload (htmx).
+
+**Questions**
+- None. Builds on R1 (the total will come from all the lines).
+
+**Priority:** Should *(suggested)* · **Size:** S–M · **Do after R1**
+
+---
+
+## R5 – Move the cost centre field
+
+**User story**
+As a requester, I want the form fields in a logical order, so that the
+form is quick and natural to fill in.
+
+**Acceptance criteria**
+- [ ] Cost centre is no longer between SKU and description.
+- [ ] *Suggested layout:* request details first (title, cost centre,
+      justification), then the item lines, then the totals.
+
+**Questions**
+- Is the suggested layout OK? It fits with R1, where cost centre and
+  justification belong to the whole request, not each line.
+
+**Priority:** Must *(suggested)* · **Size:** S · **Do as part of R1**
+
+---
+
+## R6 – Charge to several cost centres ⚠️
+
+**User story**
+As a requester, I want one request to be charged to several cost centres
+(e.g. several customers), so that I can buy in bulk and get better supplier
+discounts.
+
+**Acceptance criteria (draft)**
+- [ ] Each line can have its own cost centre, **or** the request total can
+      be split across cost centres by percentage or amount.
+- [ ] The request page and CSV show how much is charged to each cost centre.
+- [ ] The split must add up to 100% of the total.
+
+**Questions**
+1. Per line, or split the whole request by percentage? *Suggested: per line
+   (simplest, and matches R1).*
+2. Does each cost centre's budget holder need to approve their share? This
+   would change the approval rules a lot. *Suggested: not for now. One
+   route based on the total.*
+3. Should cost centres be a pick list (with names, e.g. "INF-001 –
+   Customer A")? *Suggested: yes.*
+
+**Priority:** Should *(suggested)* · **Size:** M (per line), L+ (if each budget holder approves)
+
+---
+
+## R7 – Attach the supplier quote
+
+**User story**
+As a requester, I want to attach the supplier's quote, so that procurement
+knows exactly what to buy and at what price.
+
+**Acceptance criteria**
+- [ ] The form accepts one or more files (PDF, image, Word, Excel).
+- [ ] Attachments show on the request page and can be downloaded.
+- [ ] Files are limited in size (e.g. 10 MB) and type.
+
+**Questions**
+- Required for procurement-route requests, or optional? *Suggested: optional.*
+
+**Notes:** files are saved in a folder (ignored by Git). Accepting uploads
+is a security risk to note for the secure-by-design pass (file types, size,
+malware scanning).
+
+**Priority:** Should *(suggested)* · **Size:** M
+
+---
+
+## R8 – Attach a receipt or proof of delivery
+
+**User story**
+As a requester, I want to attach a receipt when I buy something myself, or
+proof of delivery when it arrives, so that there's evidence for finance and
+audit.
+
+**Acceptance criteria**
+- [ ] The "Mark as bought and received" step (under £1,000) asks for a
+      receipt.
+- [ ] The "Confirm I've received it" step allows a delivery note to be
+      attached.
+- [ ] Attachments show on the request page with who added them and when.
+
+**Questions**
+- Is the receipt **required** for self-purchases? *Suggested: yes.*
+
+**Priority:** Could *(suggested)* · **Size:** S (re-uses R7)
+
+---
+
+## R9 – PO number for procurement
+
+**User story**
+As a requester, I want to see the purchase order (PO) number once
+procurement has ordered my item, so that I can track it with the supplier.
+
+**Acceptance criteria**
+- [ ] When procurement marks a request as ordered, they enter the **PO
+      number** (and optionally the supplier name and expected delivery date).
+- [ ] The PO number shows clearly on the request page, in My requests and
+      in the CSV.
+
+**Notes:** the MVP already asks procurement for a "Supplier order reference"
+and shows it on the request page. This is mainly renaming it to **PO
+number** and adding supplier and expected delivery date.
+
+**Priority:** Must *(suggested)* · **Size:** S
+
+---
+
+## R10 – Prices ex VAT, VAT and total ⚠️
+
+**User story**
+As a requester and finance, I want prices entered ex VAT and the totals to
+show ex VAT, VAT (20%) and total, so that costs are clear and correct.
+
+**Acceptance criteria**
+- [ ] Prices per unit are entered and shown **ex VAT**.
+- [ ] The request shows **Subtotal (ex VAT)**, **VAT @ 20%** and
+      **Total (inc VAT)**.
+- [ ] The VAT rate is in `config.py` so it can be changed.
+- [ ] The CSV includes all three figures.
+
+**Questions** (these matter)
+1. **Do the approval limits apply ex VAT or inc VAT?** This changes who
+   approves. *Suggested: ex VAT (common practice, as the business usually
+   reclaims VAT), but please check.*
+2. Does the £1,000 self-purchase threshold apply ex VAT or inc VAT?
+3. Are some items zero-rated or exempt (e.g. some services, training)? If
+   so, VAT would be set per line. *Suggested: 20% on everything for now.*
+
+**Priority:** Should *(suggested)* · **Size:** M
+
+---
+
+## R11 – Auto-fill lines from a quote (stretch goal)
+
+**User story**
+As a requester, I want to upload a supplier's quote and have the lines
+filled in for me, so that I don't have to type everything out.
+
+**Acceptance criteria (draft)**
+- [ ] I upload a PDF or image quote, and the form fills in each line (item,
+      SKU, quantity, price ex VAT).
+- [ ] I can check and correct everything before submitting.
+
+**Notes**
+- Needs an AI service (e.g. the Claude API) and an API key, which costs
+  money and needs setting up.
+- Quotes may hold commercially sensitive information. Check whether it's
+  OK to send them to an AI service.
+- Depends on R1 (lines) and R7 (attachments).
+
+**Priority:** Won't for now *(stretch)* · **Size:** XL
+
+---
+
+## R12 – Look and feel inspired by u.cisco.com
+
+**User story**
+As a user, I want the app to look modern and professional, in a style
+similar to u.cisco.com, so that it feels familiar and polished.
+
+**Notes (important)**
+- I can take **inspiration** from its general style (layout, spacing,
+  colours, fonts, card design), but I shouldn't copy Cisco's logo, name,
+  images or other brand assets. That would make OneBuy look like a Cisco
+  product.
+- I'll need to look at the site. If it needs a login, a screenshot from you
+  would help.
+
+**Questions**
+- What do you like about it in particular: the colours, the layout, the
+  navigation, the cards?
+
+**Priority:** Could *(suggested)* · **Size:** M
+
+---
+
+## R13 – Metrics page: what's being bought
+
+**User story**
+As a manager or finance, I want a page showing what's being purchased, so
+that I can see spending patterns at a glance.
+
+**Acceptance criteria (draft)**
+- [ ] Totals: number of requests and total spend, by status.
+- [ ] Spend by cost centre, by line type (needs R1) and by month.
+- [ ] Average time from raised to approved, and from approved to delivered.
+- [ ] Top requested items or suppliers.
+
+**Questions**
+- Who should see it: everyone, or only managers and finance?
+- Which 3–4 numbers matter most to you?
+
+**Priority:** Could *(suggested)* · **Size:** M
+
+---
+
+## R14 – Spot possible fraud and alert a Deputy Director
+
+**User story**
+As the business, I want unusual purchasing patterns flagged to a Deputy
+Director, so that possible fraud or misuse is caught early.
+
+**Acceptance criteria (draft)**
+- [ ] Rules check each request when it's submitted. *Suggested starter rules:*
+  - **Split purchases:** several requests by the same person for similar
+    items, just under a limit, within a short time.
+  - **Just under a limit:** totals within e.g. 5% under an approval limit.
+  - **Repeat self-purchases:** many self-purchases under £1,000 by one person
+    in a month.
+  - **Self-approval attempts:** blocked by R2, but logged.
+- [ ] Flagged requests show a warning to approvers and notify the Deputy
+      Director with the reason.
+- [ ] A list of flagged requests is visible to Deputy Directors.
+
+**Questions**
+- Which rules matter most to your organisation? Are there any I've missed?
+- Should a flag **pause** the request, or just warn?
+
+**Notes:** rule-based checks are realistic for an MVP. "AI fraud detection"
+is a much bigger job.
+
+**Priority:** Could *(suggested)* · **Size:** L
+
+---
+
+## Walk-through checklist
+
+Use the app as each person in turn. Write down anything that's missing,
+confusing, slow or ugly. A quick note is enough, e.g. "R4: can't cancel my
+own request".
+
+**As a requester (Alex Engineer)**
+- [ ] New request form: right fields? Right order? Is anything missing
+      (e.g. supplier, needed-by date, attachments or quotes, delivery address)?
+- [ ] Cost centre is free text. Should it be a pick list?
+- [ ] After submitting: is it clear what happens next and who's next?
+- [ ] Can I **edit** or **cancel** a request I've raised? (Not at the moment.)
+- [ ] If it's rejected, what do I want to do? (At the moment it's final. Should it be "send back for changes"?)
+- [ ] My requests: can I find things easily? Do I need search or filters?
+
+**As an approver (Sam, Chris, Sian…)**
+- [ ] Do I have enough information on the request page to decide?
+- [ ] Is "Waiting for me" clear? Does the order make sense (oldest first, highest value…)?
+- [ ] Do I want to see who else has approved, and what's still to come? (The route shows this. Is it clear?)
+- [ ] Should I be able to ask a question without rejecting?
+- [ ] Should anyone be stopped from approving their own or their team's request? (Not at the moment.)
+
+**As procurement / goods-in (Priya, Gus)**
+- [ ] Do I need more than a supplier reference (e.g. supplier name, expected delivery date, cost actually paid)?
+- [ ] What if only part of an order arrives?
+- [ ] Do I need a list of everything awaiting order, or delivery, across all requests?
+
+**Everyone**
+- [ ] Notifications: right people? Right wording? Too many or too few?
+- [ ] CSV: are the columns the ones finance actually needs?
+- [ ] Wording and labels: do the status names match how your organisation talks?
+- [ ] Layout: anything cramped, hidden or hard to read (including on a laptop screen at the demo)?
+- [ ] Home page: is anything missing, such as a dashboard (spend by cost centre, number of open requests)?
+
+---
+
+## Answers / decisions log
+
+Record decisions here as you make them, so nothing is lost if the AI
+session gets summarised.
+
+| Date / time | Decision |
+|---|---|
+| 2 Dec, lunch | Jon listed R2–R14. Claude drafted user stories, checks and suggested priorities. Jon to confirm the priorities and answer the questions. |
+| 2 Dec, lunch | Jon accepted Claude's suggested answers for batch 1: line types Hardware/Software/Services/Consumables/Other; approval and £1,000 rule use the request total; lines ordered and delivered together with one PO; one cost centre per request; CSV one row per line; demo data reset. |
+| 2 Dec, lunch | **Built batch 1: R1 (multi-line), R5 (form layout), R2 (no self-approval), R9 (PO number, supplier, expected delivery).** 30 tests passing. Every demo user now has a line manager so anyone can raise a request. |

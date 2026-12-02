@@ -123,49 +123,131 @@ def route_for(total_pence):
     return "self" if total_pence < threshold else "procurement"
 
 
-def create_request(requester_id, form):
-    """Validate the form and save a new request. Returns the new request id."""
-    required = ["item_name", "cost_centre", "justification"]
-    labels = {"item_name": "Item name", "cost_centre": "Cost centre",
-              "justification": "Justification"}
-    for field in required:
-        if not (form.get(field) or "").strip():
-            raise ValidationError("{} is required".format(labels[field]))
+def _clean(value):
+    return (value or "").strip()
 
-    unit_price = parse_price_to_pence(form.get("unit_price"))
-    quantity = parse_quantity(form.get("quantity"))
-    total = unit_price * quantity
+
+def validate_lines(lines):
+    """Check each line and work out its total. Returns a list of clean lines."""
+    clean = []
+    for n, line in enumerate(lines, start=1):
+        # Skip completely empty rows (e.g. an unused blank line on the form)
+        if not any(_clean(line.get(k)) for k in
+                   ("item_name", "sku", "description", "unit_price")):
+            continue
+        where = "Line {}: ".format(n)
+        if not _clean(line.get("item_name")):
+            raise ValidationError(where + "item name is required")
+        line_type = _clean(line.get("line_type")) or "Other"
+        if line_type not in config.LINE_TYPES:
+            raise ValidationError(where + "unknown type '{}'".format(line_type))
+        try:
+            price = parse_price_to_pence(line.get("unit_price"))
+            qty = parse_quantity(line.get("quantity"))
+        except ValidationError as e:
+            raise ValidationError(where + str(e)[0].lower() + str(e)[1:])
+        clean.append({
+            "line_type": line_type,
+            "item_name": _clean(line.get("item_name")),
+            "sku": _clean(line.get("sku")),
+            "description": _clean(line.get("description")),
+            "unit_price_pence": price,
+            "quantity": qty,
+            "line_total_pence": price * qty,
+        })
+    if not clean:
+        raise ValidationError("Add at least one item line")
+    return clean
+
+
+def pick_approver(conn, limits, total_pence, exclude_ids, from_role=None):
+    """Find someone to approve, starting at the lowest role covering the total.
+
+    R2 (no self-approval): people in exclude_ids are skipped. If nobody in a
+    role is available, it goes to the next role up.
+    Returns (role, limit_pence, user_id).
+    """
+    started = False
+    for role, limit in _limits_in_pence(limits):
+        if not started:
+            if from_role is not None:
+                started = role == from_role
+            else:
+                started = _covers(limit, total_pence)
+            if not started:
+                continue
+        for user_id in _users_with_role(conn, role):
+            if user_id not in exclude_ids:
+                return role, limit, user_id
+    raise WorkflowError("No one is available with a high enough limit to approve this")
+
+
+def resolve_route(conn, requester_id, total_pence):
+    """The approval steps with real people: [(step_type, role, limit, user_id)].
+
+    Uses plan_route() for the rules, then picks people who aren't the requester
+    and haven't already approved this request.
+    """
+    manager = conn.execute(
+        """SELECT m.id, m.role_title FROM users u
+           JOIN users m ON m.id = u.line_manager_id WHERE u.id = ?""",
+        (requester_id,),
+    ).fetchone()
+    if manager is None:
+        raise ValidationError("You need a line manager to raise a request")
+
+    steps = []
+    used = {requester_id, manager["id"]}
+    for step_type, role, limit in plan_route(total_pence, manager["role_title"]):
+        if step_type == LINE_MANAGER:
+            steps.append((step_type, role, limit, manager["id"]))
+            continue
+        limits = config.BUSINESS_LIMITS if step_type == BUSINESS_UNIT else config.FINANCE_LIMITS
+        role, limit, user_id = pick_approver(conn, limits, total_pence, used, from_role=role)
+        used.add(user_id)
+        steps.append((step_type, role, limit, user_id))
+    return steps
+
+
+def create_request(requester_id, header, lines):
+    """Validate and save a new request with its lines. Returns the new request id.
+
+    header: dict with title, cost_centre, justification
+    lines:  list of dicts with line_type, item_name, sku, description,
+            unit_price, quantity
+    """
+    labels = {"title": "Request title", "cost_centre": "Cost centre",
+              "justification": "Justification"}
+    for field, label in labels.items():
+        if not _clean(header.get(field)):
+            raise ValidationError("{} is required".format(label))
+    clean_lines = validate_lines(lines)
+    total = sum(l["line_total_pence"] for l in clean_lines)
 
     with get_conn() as conn:
-        manager = conn.execute(
-            """SELECT m.id, m.role_title FROM users u
-               JOIN users m ON m.id = u.line_manager_id WHERE u.id = ?""",
-            (requester_id,),
-        ).fetchone()
-        if manager is None:
-            raise ValidationError("You need a line manager to raise a request")
-        steps = plan_route(total, manager["role_title"])
+        steps = resolve_route(conn, requester_id, total)
 
         cur = conn.execute(
-            """INSERT INTO requests (requester_id, item_name, sku, description,
-                   unit_price_pence, quantity, total_pence, cost_centre,
-                   justification, route, status)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (requester_id, form["item_name"].strip(),
-             (form.get("sku") or "").strip(),
-             (form.get("description") or "").strip(),
-             unit_price, quantity, total, form["cost_centre"].strip(),
-             form["justification"].strip(), route_for(total),
+            """INSERT INTO requests (requester_id, title, cost_centre,
+                   justification, total_pence, route, status)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (requester_id, _clean(header["title"]), _clean(header["cost_centre"]),
+             _clean(header["justification"]), total, route_for(total),
              AWAITING_LINE_MANAGER),
         )
         request_id = cur.lastrowid
         conn.execute("UPDATE requests SET reference = ? WHERE id = ?",
                      ("OB-{:04d}".format(request_id), request_id))
-        for order, (step_type, role, limit) in enumerate(steps, start=1):
-            if step_type == LINE_MANAGER:
-                approver_id = manager["id"]
-            else:
-                approver_id = _first_user_with_role(conn, role)
+        for n, line in enumerate(clean_lines, start=1):
+            conn.execute(
+                """INSERT INTO request_lines (request_id, line_no, line_type,
+                       item_name, sku, description, unit_price_pence, quantity,
+                       line_total_pence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (request_id, n, line["line_type"], line["item_name"], line["sku"],
+                 line["description"], line["unit_price_pence"], line["quantity"],
+                 line["line_total_pence"]),
+            )
+        for order, (step_type, role, limit, approver_id) in enumerate(steps, start=1):
             conn.execute(
                 """INSERT INTO approvals (request_id, step_order, step_type,
                        approver_id, approver_role, approver_limit_pence)
@@ -191,7 +273,7 @@ def _announce(conn, request_id, status, comment=""):
     req = conn.execute("SELECT * FROM requests WHERE id = ?",
                        (request_id,)).fetchone()
     subject = "{} {} (£{:,.2f})".format(
-        req["reference"], req["item_name"], req["total_pence"] / 100)
+        req["reference"], req["title"], req["total_pence"] / 100)
     requester = [req["requester_id"]]
 
     if status in STEP_STATUS.values():
@@ -213,24 +295,17 @@ def _announce(conn, request_id, status, comment=""):
         notifier.notify(conn, request_id, requester, subject,
                         "Approved. You can now buy it yourself, then mark it as bought.")
     elif status == ORDERED:
+        eta = (" Expected by {}.".format(req["expected_delivery"])
+               if req["expected_delivery"] else "")
         notifier.notify(conn, request_id, _users_with_role(conn, "Goods-in"),
-                        subject, "Ordered (supplier ref {}). Please book it in when it arrives."
-                        .format(req["supplier_ref"]))
+                        subject, "Ordered on PO {}.{} Please book it in when it arrives."
+                        .format(req["po_number"], eta))
         notifier.notify(conn, request_id, requester, subject,
-                        "Your item has been ordered.")
+                        "Your request has been ordered. PO number: {}.{}".format(
+                            req["po_number"], eta))
     elif status == RECEIVED_AT_OFFICE:
         notifier.notify(conn, request_id, requester, subject,
                         "Your item has arrived at the office. Please confirm when you have it.")
-
-
-def _first_user_with_role(conn, role):
-    """MVP: one demo user per role. Real life would pick by business unit."""
-    row = conn.execute(
-        "SELECT id FROM users WHERE role_title = ? ORDER BY id LIMIT 1", (role,)
-    ).fetchone()
-    if row is None:
-        raise WorkflowError("No user has the role '{}'".format(role))
-    return row["id"]
 
 
 # ---------- approve / reject ----------
@@ -256,6 +331,8 @@ def decide(request_id, user_id, decision, comment=""):
         ).fetchone()
         if step is None or req["status"] not in STEP_STATUS.values():
             raise WorkflowError("This request isn't waiting for approval")
+        if req["requester_id"] == user_id:  # R2: never approve your own request
+            raise WorkflowError("You can't approve your own request")
         if step["approver_id"] != user_id:
             raise WorkflowError("It's not your turn to approve this request")
 
@@ -303,7 +380,7 @@ def decide(request_id, user_id, decision, comment=""):
 
 REQUESTER = "requester"  # special actor: the person who raised the request
 
-# status -> (who acts, button label, next status, needs supplier reference)
+# status -> (who acts, button label, next status, needs PO details)
 FULFILMENT = {
     AWAITING_ORDER: ("Procurement", "Mark as ordered", ORDERED, True),
     ORDERED: ("Goods-in", "Mark as received at office", RECEIVED_AT_OFFICE, False),
@@ -315,14 +392,14 @@ FULFILMENT = {
 def next_action(req):
     """The fulfilment step a request is waiting for, or None.
 
-    Returns a dict: actor, label, next_status, needs_supplier_ref.
+    Returns a dict: actor, label, next_status, needs_po.
     """
     step = FULFILMENT.get(req["status"])
     if step is None:
         return None
-    actor, label, next_status, needs_ref = step
+    actor, label, next_status, needs_po = step
     return {"actor": actor, "label": label, "next_status": next_status,
-            "needs_supplier_ref": needs_ref}
+            "needs_po": needs_po}
 
 
 def can_do(action, req, user):
@@ -334,10 +411,29 @@ def can_do(action, req, user):
     return user["role_title"] == action["actor"]
 
 
-def advance(request_id, user_id, note="", supplier_ref=""):
-    """Move a request on to its next fulfilment status."""
-    note = (note or "").strip()
-    supplier_ref = (supplier_ref or "").strip()
+def _check_date(text):
+    """Accept '' or a YYYY-MM-DD date."""
+    if not text:
+        return ""
+    from datetime import datetime
+    try:
+        datetime.strptime(text, "%Y-%m-%d")
+    except ValueError:
+        raise WorkflowError("Expected delivery must be a date, e.g. 2026-12-24")
+    return text
+
+
+def advance(request_id, user_id, note="", po_number="", supplier_name="",
+            expected_delivery=""):
+    """Move a request on to its next fulfilment status.
+
+    When procurement marks it ordered, the PO number is required (R9);
+    supplier name and expected delivery date are optional.
+    """
+    note = _clean(note)
+    po_number = _clean(po_number)
+    supplier_name = _clean(supplier_name)
+    expected_delivery = _check_date(_clean(expected_delivery))
     with get_conn() as conn:
         req = conn.execute(
             "SELECT * FROM requests WHERE id = ?", (request_id,)
@@ -352,13 +448,20 @@ def advance(request_id, user_id, note="", supplier_ref=""):
             raise WorkflowError("There's nothing to do on this request right now")
         if not can_do(action, req, user):
             raise WorkflowError("It's not your turn to update this request")
-        if action["needs_supplier_ref"] and not supplier_ref:
-            raise WorkflowError("Please enter the supplier's order reference")
-
-        if supplier_ref:
-            conn.execute("UPDATE requests SET supplier_ref = ? WHERE id = ?",
-                         (supplier_ref, request_id))
-            note = ("Supplier ref: " + supplier_ref + ". " + note).strip()
+        if action["needs_po"]:
+            if not po_number:
+                raise WorkflowError("Please enter the PO number")
+            conn.execute(
+                """UPDATE requests SET po_number = ?, supplier_name = ?,
+                       expected_delivery = ? WHERE id = ?""",
+                (po_number, supplier_name or None, expected_delivery or None,
+                 request_id))
+            details = ["PO " + po_number]
+            if supplier_name:
+                details.append("supplier " + supplier_name)
+            if expected_delivery:
+                details.append("expected " + expected_delivery)
+            note = (", ".join(details) + ". " + note).strip()
         conn.execute("UPDATE requests SET status = ? WHERE id = ?",
                      (action["next_status"], request_id))
         conn.execute(
@@ -371,7 +474,9 @@ def advance(request_id, user_id, note="", supplier_ref=""):
     return action["next_status"]
 
 
-_LIST_SQL = """SELECT r.*, u.name AS requester_name
+_LIST_SQL = """SELECT r.*, u.name AS requester_name,
+                      (SELECT COUNT(*) FROM request_lines l
+                       WHERE l.request_id = r.id) AS line_count
                FROM requests r JOIN users u ON u.id = r.requester_id"""
 
 
@@ -411,9 +516,11 @@ def waiting_for(user_id):
 
 
 CSV_HEADERS = [
-    "Reference", "Raised", "Requester", "Item", "SKU / part no.", "Description",
-    "Price per unit (£)", "Quantity", "Total (£)", "Cost centre", "Justification",
-    "Route", "Status", "Supplier ref", "Approvals",
+    "Reference", "Raised", "Requester", "Title", "Cost centre", "Justification",
+    "Route", "Status", "PO number", "Supplier", "Expected delivery",
+    "Line", "Type", "Item", "SKU / part no.", "Description",
+    "Price per unit (£)", "Quantity", "Line total (£)", "Request total (£)",
+    "Approvals",
 ]
 
 
@@ -424,7 +531,7 @@ def _csv_safe(value):
 
 
 def export_csv(requester_id=None):
-    """All requests (or one requester's) as CSV text, ready to download."""
+    """All requests (or one requester's) as CSV text: one row per line."""
     import csv
     import io
 
@@ -439,15 +546,31 @@ def export_csv(requester_id=None):
                    WHERE a.request_id = ? ORDER BY a.step_order""", (r["id"],)).fetchall()
             summary = "; ".join("{} ({}): {}".format(a["name"], a["approver_role"],
                                                      a["decision"]) for a in approvals)
-            writer.writerow([_csv_safe(v) for v in [
-                r["reference"], r["created_at"], r["requester_name"], r["item_name"],
-                r["sku"], r["description"], "{:.2f}".format(r["unit_price_pence"] / 100),
-                r["quantity"], "{:.2f}".format(r["total_pence"] / 100), r["cost_centre"],
-                r["justification"],
+            header = [
+                r["reference"], r["created_at"], r["requester_name"], r["title"],
+                r["cost_centre"], r["justification"],
                 "Self-purchase" if r["route"] == "self" else "Procurement",
-                r["status"], r["supplier_ref"], summary,
-            ]])
+                r["status"], r["po_number"], r["supplier_name"], r["expected_delivery"],
+            ]
+            for l in _lines(conn, r["id"]):
+                writer.writerow([_csv_safe(v) for v in header + [
+                    l["line_no"], l["line_type"], l["item_name"], l["sku"],
+                    l["description"], "{:.2f}".format(l["unit_price_pence"] / 100),
+                    l["quantity"], "{:.2f}".format(l["line_total_pence"] / 100),
+                    "{:.2f}".format(r["total_pence"] / 100), summary,
+                ]])
     return out.getvalue()
+
+
+def _lines(conn, request_id):
+    return conn.execute(
+        "SELECT * FROM request_lines WHERE request_id = ? ORDER BY line_no",
+        (request_id,)).fetchall()
+
+
+def get_lines(request_id):
+    with get_conn() as conn:
+        return _lines(conn, request_id)
 
 
 def current_approval(approvals):

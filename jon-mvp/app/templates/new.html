@@ -1,5 +1,51 @@
 {% extends "base.html" %}
 {% block title %}New request · OneBuy{% endblock %}
+
+{% set input = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" %}
+
+{% macro line_card(line, line_types) %}
+<div class="line rounded-lg border border-slate-200 bg-slate-50 p-4">
+  <div class="flex items-center justify-between mb-3">
+    <span class="line-label text-sm font-semibold text-slate-700">Item</span>
+    <button type="button" class="remove-line text-sm text-rose-700 hover:underline">Remove</button>
+  </div>
+  <div class="grid gap-3 md:grid-cols-6">
+    <label class="block md:col-span-2">
+      <span class="text-xs font-medium text-slate-600">Type *</span>
+      <select name="line_type" class="{{ input }}">
+        {% for t in line_types %}
+        <option {% if line.line_type == t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="block md:col-span-4">
+      <span class="text-xs font-medium text-slate-600">Item name *</span>
+      <input name="item_name" value="{{ line.item_name or '' }}" class="{{ input }}">
+    </label>
+    <label class="block md:col-span-2">
+      <span class="text-xs font-medium text-slate-600">SKU / part number</span>
+      <input name="sku" value="{{ line.sku or '' }}" class="{{ input }}">
+    </label>
+    <label class="block md:col-span-4">
+      <span class="text-xs font-medium text-slate-600">Description</span>
+      <input name="description" value="{{ line.description or '' }}" class="{{ input }}">
+    </label>
+    <label class="block md:col-span-2">
+      <span class="text-xs font-medium text-slate-600">Price per unit (£) *</span>
+      <input name="unit_price" inputmode="decimal" placeholder="0.00" value="{{ line.unit_price or '' }}" class="price {{ input }}">
+    </label>
+    <label class="block md:col-span-2">
+      <span class="text-xs font-medium text-slate-600">Quantity *</span>
+      <input name="quantity" type="number" min="1" step="1" value="{{ line.quantity or 1 }}" class="qty {{ input }}">
+    </label>
+    <div class="md:col-span-2 flex flex-col justify-end">
+      <span class="text-xs font-medium text-slate-600">Line total</span>
+      <span class="line-total mt-1 py-2 text-right font-semibold tabular-nums">£0.00</span>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
 {% block content %}
 <h1 class="text-2xl font-semibold mb-6">New purchase request</h1>
 
@@ -7,69 +53,99 @@
 <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">{{ error }}</div>
 {% endif %}
 
-{% set input = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" %}
+<form method="post" action="/requests" class="space-y-6">
 
-<form method="post" action="/requests" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 grid gap-4 md:grid-cols-2">
-  <label class="block md:col-span-2">
-    <span class="text-sm font-medium">Item name *</span>
-    <input name="item_name" required value="{{ form.item_name or '' }}" class="{{ input }}">
-  </label>
+  <!-- 1. About the request -->
+  <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+    <h2 class="font-semibold mb-4">1. About this request</h2>
+    <div class="grid gap-4 md:grid-cols-3">
+      <label class="block md:col-span-2">
+        <span class="text-sm font-medium">Request title *</span>
+        <input name="title" value="{{ form.title or '' }}" placeholder="e.g. Server room refresh" class="{{ input }}">
+      </label>
+      <label class="block">
+        <span class="text-sm font-medium">Cost centre *</span>
+        <input name="cost_centre" value="{{ form.cost_centre or '' }}" placeholder="e.g. INF-001" class="{{ input }}">
+      </label>
+      <label class="block md:col-span-3">
+        <span class="text-sm font-medium">Justification *</span>
+        <textarea name="justification" rows="2" placeholder="Why is this needed?" class="{{ input }}">{{ form.justification or '' }}</textarea>
+      </label>
+    </div>
+  </section>
 
-  <label class="block">
-    <span class="text-sm font-medium">SKU / part number</span>
-    <input name="sku" value="{{ form.sku or '' }}" class="{{ input }}">
-  </label>
+  <!-- 2. Items -->
+  <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+    <h2 class="font-semibold mb-4">2. Items</h2>
+    <div id="lines" class="space-y-4">
+      {% for line in lines %}{{ line_card(line, line_types) }}{% endfor %}
+    </div>
+    <button type="button" id="add-line"
+            class="mt-4 px-4 py-2 rounded-lg border border-dashed border-indigo-400 text-indigo-700 hover:bg-indigo-50 text-sm font-medium">
+      + Add another item
+    </button>
+  </section>
 
-  <label class="block">
-    <span class="text-sm font-medium">Cost centre *</span>
-    <input name="cost_centre" required value="{{ form.cost_centre or '' }}" class="{{ input }}">
-  </label>
-
-  <label class="block md:col-span-2">
-    <span class="text-sm font-medium">Description</span>
-    <textarea name="description" rows="2" class="{{ input }}">{{ form.description or '' }}</textarea>
-  </label>
-
-  <label class="block">
-    <span class="text-sm font-medium">Price per unit (£) *</span>
-    <input name="unit_price" id="unit_price" required inputmode="decimal" placeholder="375.00" value="{{ form.unit_price or '' }}" class="{{ input }}">
-  </label>
-
-  <label class="block">
-    <span class="text-sm font-medium">Quantity *</span>
-    <input name="quantity" id="quantity" required type="number" min="1" step="1" value="{{ form.quantity or 1 }}" class="{{ input }}">
-  </label>
-
-  <div class="md:col-span-2 rounded-lg bg-slate-50 px-4 py-3 flex justify-between items-center">
-    <span class="text-sm text-slate-600">Total cost</span>
-    <span id="total" class="text-lg font-semibold tabular-nums">£0.00</span>
-  </div>
-
-  <label class="block md:col-span-2">
-    <span class="text-sm font-medium">Justification *</span>
-    <textarea name="justification" rows="3" required class="{{ input }}">{{ form.justification or '' }}</textarea>
-  </label>
-
-  <div class="md:col-span-2 flex justify-end gap-3">
-    <a href="/" class="px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-50">Cancel</a>
-    <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Submit request</button>
-  </div>
+  <!-- 3. Total and submit -->
+  <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="text-sm text-slate-600">Request total (<span id="item-count">1 item</span>)</div>
+        <div id="total" class="text-2xl font-semibold tabular-nums">£0.00</div>
+      </div>
+      <div class="flex gap-3">
+        <a href="/" class="px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-50">Cancel</a>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Submit request</button>
+      </div>
+    </div>
+  </section>
 </form>
 
+<!-- A blank line, copied when you click "Add another item" -->
+<template id="line-template">{{ line_card({"line_type": "Hardware", "quantity": "1"}, line_types) }}</template>
+
 <script>
-  // Live total while typing (display only; the server does the real sum)
+  // Add/remove lines and keep totals up to date (display only;
+  // the server re-checks and does the real sums).
   (function () {
-    var price = document.getElementById("unit_price");
-    var qty = document.getElementById("quantity");
-    var total = document.getElementById("total");
-    function update() {
-      var p = parseFloat((price.value || "").replace(/[£,]/g, "")) || 0;
-      var q = parseInt(qty.value, 10) || 0;
-      total.textContent = (p * q).toLocaleString("en-GB", { style: "currency", currency: "GBP" });
+    var linesEl = document.getElementById("lines");
+    var gbp = function (n) {
+      return n.toLocaleString("en-GB", { style: "currency", currency: "GBP" });
+    };
+
+    function refresh() {
+      var lines = linesEl.querySelectorAll(".line");
+      var total = 0;
+      lines.forEach(function (line, i) {
+        line.querySelector(".line-label").textContent = "Item " + (i + 1);
+        var p = parseFloat((line.querySelector(".price").value || "").replace(/[£,]/g, "")) || 0;
+        var q = parseInt(line.querySelector(".qty").value, 10) || 0;
+        line.querySelector(".line-total").textContent = gbp(p * q);
+        total += p * q;
+        // Can't remove the last remaining line
+        line.querySelector(".remove-line").style.visibility = lines.length > 1 ? "visible" : "hidden";
+      });
+      document.getElementById("total").textContent = gbp(total);
+      document.getElementById("item-count").textContent =
+        lines.length + (lines.length === 1 ? " item" : " items");
     }
-    price.addEventListener("input", update);
-    qty.addEventListener("input", update);
-    update();
+
+    document.getElementById("add-line").addEventListener("click", function () {
+      var copy = document.getElementById("line-template").content.cloneNode(true);
+      linesEl.appendChild(copy);
+      refresh();
+      var all = linesEl.querySelectorAll(".line");
+      all[all.length - 1].querySelector("input[name=item_name]").focus();
+    });
+
+    linesEl.addEventListener("click", function (e) {
+      if (e.target.classList.contains("remove-line")) {
+        e.target.closest(".line").remove();
+        refresh();
+      }
+    });
+    linesEl.addEventListener("input", refresh);
+    refresh();
   })();
 </script>
 {% endblock %}

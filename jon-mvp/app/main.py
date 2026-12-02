@@ -105,19 +105,37 @@ def home(request: Request):
     })
 
 
+LINE_FIELDS = ["line_type", "item_name", "sku", "description", "unit_price", "quantity"]
+BLANK_LINE = {"line_type": "Hardware", "quantity": "1"}
+
+
+def new_form(request: Request, header=None, lines=None, error=None, status_code=200):
+    return render(request, "new.html", {
+        "form": header or {},
+        "lines": lines or [dict(BLANK_LINE)],
+        "line_types": config.LINE_TYPES,
+        "error": error,
+    }, status_code=status_code)
+
+
 @app.get("/requests/new")
 def new_request_form(request: Request):
-    return render(request, "new.html", {"form": {}, "error": None})
+    return new_form(request)
 
 
 @app.post("/requests")
 async def create_request(request: Request):
-    form = dict(await request.form())
+    form = await request.form()
+    header = {k: form.get(k, "") for k in ("title", "cost_centre", "justification")}
+    # Each line's fields arrive as lists in the same order, e.g. item_name=[a, b]
+    columns = {f: form.getlist(f) for f in LINE_FIELDS}
+    count = max(len(v) for v in columns.values())
+    lines = [{f: (columns[f][i] if i < len(columns[f]) else "") for f in LINE_FIELDS}
+             for i in range(count)]
     try:
-        request_id = workflow.create_request(current_user(request)["id"], form)
+        request_id = workflow.create_request(current_user(request)["id"], header, lines)
     except (workflow.ValidationError, workflow.WorkflowError) as e:
-        return render(request, "new.html", {"form": form, "error": str(e)},
-                      status_code=400)
+        return new_form(request, header, lines, str(e), status_code=400)
     return RedirectResponse("/requests/{}".format(request_id), status_code=303)
 
 
@@ -128,6 +146,7 @@ def request_detail(request: Request, request_id: int, error: str = ""):
         raise HTTPException(status_code=404, detail="Request not found")
     action = workflow.next_action(req)
     return render(request, "request.html", {
+        "lines": workflow.get_lines(request_id),
         "action": action,
         "can_act": workflow.can_do(action, req, current_user(request)),
         "req": req,
@@ -152,10 +171,12 @@ def decide(request: Request, request_id: int,
 
 @app.post("/requests/{request_id}/advance")
 def advance(request: Request, request_id: int,
-            note: str = Form(""), supplier_ref: str = Form("")):
+            note: str = Form(""), po_number: str = Form(""),
+            supplier_name: str = Form(""), expected_delivery: str = Form("")):
     url = "/requests/{}".format(request_id)
     try:
-        workflow.advance(request_id, current_user(request)["id"], note, supplier_ref)
+        workflow.advance(request_id, current_user(request)["id"], note,
+                         po_number, supplier_name, expected_delivery)
     except workflow.WorkflowError as e:
         return RedirectResponse(url + "?error=" + quote(str(e)), status_code=303)
     return RedirectResponse(url, status_code=303)
