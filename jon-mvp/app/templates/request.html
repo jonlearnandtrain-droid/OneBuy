@@ -28,7 +28,34 @@
     </dl>
   </section>
 
-  <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+  <section class="md:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+    <h2 class="font-semibold mb-4">Approval route</h2>
+    <ol class="space-y-3">
+      {% for a in approvals %}
+      {% set icon = {"approved": "✓", "rejected": "✗", "not needed": "–"}.get(a.decision, loop.index) %}
+      {% set colour = {"approved": "bg-emerald-100 text-emerald-800", "rejected": "bg-rose-100 text-rose-800", "not needed": "bg-slate-100 text-slate-400"}.get(a.decision, "bg-amber-100 text-amber-800") %}
+      <li class="flex items-start gap-3">
+        <span class="mt-0.5 w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-sm font-semibold {{ colour }}">{{ icon }}</span>
+        <div class="text-sm">
+          <div class="font-medium">{{ step_labels[a.step_type] }}: {{ a.approver_name }}</div>
+          <div class="text-slate-500">
+            {{ a.approver_role }} · limit {{ (a.approver_limit_pence // 100) | money if a.approver_limit_pence is not none else "no limit" }}
+            · <span class="capitalize">{{ a.decision }}</span>{% if a.decided_at %} {{ a.decided_at[:16] }}{% endif %}
+          </div>
+          {% if a.comment %}<div class="text-slate-600 mt-1">“{{ a.comment }}”</div>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+      <li class="flex items-start gap-3">
+        <span class="mt-0.5 w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-sm bg-slate-100 text-slate-500">→</span>
+        <div class="text-sm text-slate-600 pt-1">
+          Then {% if req.route == "self" %}the requester buys it themselves{% else %}procurement orders it, goods-in receives it, and it's delivered to the requester{% endif %}.
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section class="md:col-start-3 md:row-start-1 md:row-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
     <h2 class="font-semibold mb-4">Timeline</h2>
     <ol class="space-y-3 text-sm">
       {% for e in events %}

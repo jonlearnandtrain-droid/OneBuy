@@ -1,6 +1,11 @@
 """The purchase request workflow: statuses and the rules for moving between them.
 
-Step 3 only creates requests. Step 4 adds the approval route and approve/reject.
+Approval route (worked out when a request is submitted):
+  1. Line manager - always.
+  2. Business unit - only if the total is above the line manager's limit:
+     the lowest business role whose limit covers the total.
+  3. Finance partner - the lowest finance role whose limit covers the total.
+Then: procurement (£1,000 and above) or self-purchase (under £1,000).
 """
 from decimal import Decimal, InvalidOperation
 
@@ -21,9 +26,71 @@ REJECTED = "Rejected"
 
 CLOSED_STATUSES = {DELIVERED, BOUGHT, REJECTED}
 
+# Approval step types, and the status a request has while waiting for each
+LINE_MANAGER = "line_manager"
+BUSINESS_UNIT = "business_unit"
+FINANCE = "finance"
+STEP_STATUS = {
+    LINE_MANAGER: AWAITING_LINE_MANAGER,
+    BUSINESS_UNIT: AWAITING_BUSINESS_UNIT,
+    FINANCE: AWAITING_FINANCE,
+}
+STEP_LABELS = {
+    LINE_MANAGER: "Line manager",
+    BUSINESS_UNIT: "Business unit",
+    FINANCE: "Finance partner",
+}
+
 
 class ValidationError(Exception):
     pass
+
+
+class WorkflowError(Exception):
+    """Someone tried an action that isn't allowed right now."""
+    pass
+
+
+# ---------- approval route ----------
+
+def _limits_in_pence(limits):
+    return [(role, config.pounds_to_pence(limit)) for role, limit in limits]
+
+
+def _covers(limit_pence, total_pence):
+    return limit_pence is None or total_pence <= limit_pence
+
+
+def lowest_role_covering(limits, total_pence):
+    """The first (lowest) role in the list whose limit covers the total."""
+    for role, limit in _limits_in_pence(limits):
+        if _covers(limit, total_pence):
+            return role, limit
+    raise WorkflowError("No role has a high enough limit")
+
+
+def role_limit(limits, role_title):
+    """A role's limit in pence. Roles not in the table have a limit of 0."""
+    for role, limit in _limits_in_pence(limits):
+        if role == role_title:
+            return limit
+    return 0
+
+
+def plan_route(total_pence, line_manager_role):
+    """Work out the approval steps for a request.
+
+    Returns a list of (step_type, role_title, limit_pence).
+    This doesn't touch the database, so it's easy to test.
+    """
+    lm_limit = role_limit(config.BUSINESS_LIMITS, line_manager_role)
+    steps = [(LINE_MANAGER, line_manager_role, lm_limit)]
+    if not _covers(lm_limit, total_pence):
+        role, limit = lowest_role_covering(config.BUSINESS_LIMITS, total_pence)
+        steps.append((BUSINESS_UNIT, role, limit))
+    role, limit = lowest_role_covering(config.FINANCE_LIMITS, total_pence)
+    steps.append((FINANCE, role, limit))
+    return steps
 
 
 def parse_price_to_pence(text):
@@ -70,6 +137,15 @@ def create_request(requester_id, form):
     total = unit_price * quantity
 
     with get_conn() as conn:
+        manager = conn.execute(
+            """SELECT m.id, m.role_title FROM users u
+               JOIN users m ON m.id = u.line_manager_id WHERE u.id = ?""",
+            (requester_id,),
+        ).fetchone()
+        if manager is None:
+            raise ValidationError("You need a line manager to raise a request")
+        steps = plan_route(total, manager["role_title"])
+
         cur = conn.execute(
             """INSERT INTO requests (requester_id, item_name, sku, description,
                    unit_price_pence, quantity, total_pence, cost_centre,
@@ -85,12 +161,98 @@ def create_request(requester_id, form):
         request_id = cur.lastrowid
         conn.execute("UPDATE requests SET reference = ? WHERE id = ?",
                      ("OB-{:04d}".format(request_id), request_id))
+        for order, (step_type, role, limit) in enumerate(steps, start=1):
+            if step_type == LINE_MANAGER:
+                approver_id = manager["id"]
+            else:
+                approver_id = _first_user_with_role(conn, role)
+            conn.execute(
+                """INSERT INTO approvals (request_id, step_order, step_type,
+                       approver_id, approver_role, approver_limit_pence)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (request_id, order, step_type, approver_id, role, limit),
+            )
         conn.execute(
             """INSERT INTO events (request_id, user_id, action, to_status)
                VALUES (?, ?, 'Request raised', ?)""",
             (request_id, requester_id, AWAITING_LINE_MANAGER),
         )
     return request_id
+
+
+def _first_user_with_role(conn, role):
+    """MVP: one demo user per role. Real life would pick by business unit."""
+    row = conn.execute(
+        "SELECT id FROM users WHERE role_title = ? ORDER BY id LIMIT 1", (role,)
+    ).fetchone()
+    if row is None:
+        raise WorkflowError("No user has the role '{}'".format(role))
+    return row["id"]
+
+
+# ---------- approve / reject ----------
+
+def decide(request_id, user_id, decision, comment=""):
+    """Record an approve or reject decision on the current approval step."""
+    if decision not in ("approved", "rejected"):
+        raise WorkflowError("Decision must be approved or rejected")
+    comment = (comment or "").strip()
+    if decision == "rejected" and not comment:
+        raise WorkflowError("Please give a reason for rejecting")
+
+    with get_conn() as conn:
+        req = conn.execute(
+            "SELECT * FROM requests WHERE id = ?", (request_id,)
+        ).fetchone()
+        if req is None:
+            raise WorkflowError("Request not found")
+        step = conn.execute(
+            """SELECT * FROM approvals WHERE request_id = ? AND decision = 'pending'
+               ORDER BY step_order LIMIT 1""",
+            (request_id,),
+        ).fetchone()
+        if step is None or req["status"] not in STEP_STATUS.values():
+            raise WorkflowError("This request isn't waiting for approval")
+        if step["approver_id"] != user_id:
+            raise WorkflowError("It's not your turn to approve this request")
+
+        conn.execute(
+            """UPDATE approvals SET decision = ?, comment = ?,
+                   decided_at = datetime('now') WHERE id = ?""",
+            (decision, comment, step["id"]),
+        )
+
+        if decision == "rejected":
+            new_status = REJECTED
+            # Later steps are no longer needed
+            conn.execute(
+                """UPDATE approvals SET decision = 'not needed'
+                   WHERE request_id = ? AND decision = 'pending'""",
+                (request_id,),
+            )
+        else:
+            next_step = conn.execute(
+                """SELECT step_type FROM approvals
+                   WHERE request_id = ? AND decision = 'pending'
+                   ORDER BY step_order LIMIT 1""",
+                (request_id,),
+            ).fetchone()
+            if next_step is not None:
+                new_status = STEP_STATUS[next_step["step_type"]]
+            elif req["route"] == "self":
+                new_status = APPROVED_SELF_PURCHASE
+            else:
+                new_status = AWAITING_ORDER
+
+        conn.execute("UPDATE requests SET status = ? WHERE id = ?",
+                     (new_status, request_id))
+        action = "{} {}".format(STEP_LABELS[step["step_type"]], decision)
+        conn.execute(
+            """INSERT INTO events (request_id, user_id, action, from_status,
+                   to_status, note) VALUES (?, ?, ?, ?, ?, ?)""",
+            (request_id, user_id, action, req["status"], new_status, comment),
+        )
+    return new_status
 
 
 def list_requests():
@@ -111,11 +273,17 @@ def get_request(request_id):
             (request_id,),
         ).fetchone()
         if req is None:
-            return None, []
+            return None, [], []
+        approvals = conn.execute(
+            """SELECT a.*, u.name AS approver_name
+               FROM approvals a JOIN users u ON u.id = a.approver_id
+               WHERE a.request_id = ? ORDER BY a.step_order""",
+            (request_id,),
+        ).fetchall()
         events = conn.execute(
             """SELECT e.*, u.name AS user_name
                FROM events e LEFT JOIN users u ON u.id = e.user_id
                WHERE e.request_id = ? ORDER BY e.id""",
             (request_id,),
         ).fetchall()
-    return req, events
+    return req, approvals, events

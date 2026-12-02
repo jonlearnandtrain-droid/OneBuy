@@ -90,11 +90,18 @@ async def create_request(request: Request):
 
 @app.get("/requests/{request_id}")
 def request_detail(request: Request, request_id: int):
-    req, events = workflow.get_request(request_id)
+    req, approvals, events = workflow.get_request(request_id)
     if req is None:
         raise HTTPException(status_code=404, detail="Request not found")
     return templates.TemplateResponse(
-        "request.html", {"request": request, "req": req, "events": events}
+        "request.html",
+        {
+            "request": request,
+            "req": req,
+            "approvals": approvals,
+            "events": events,
+            "step_labels": workflow.STEP_LABELS,
+        },
     )
 
 

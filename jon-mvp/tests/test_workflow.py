@@ -1,0 +1,125 @@
+"""Tests for the approval rules.
+
+Run from the jon-mvp folder with:  .venv/bin/python -m unittest -v
+"""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from app import db, workflow
+from app.workflow import BUSINESS_UNIT, FINANCE, LINE_MANAGER, plan_route
+
+
+def pounds(amount):
+    return int(round(amount * 100))
+
+
+class PlanRouteTests(unittest.TestCase):
+    """The worked examples from PLAN.md (line manager is a Senior Engineer)."""
+
+    def test_750_line_manager_and_senior_finance_partner(self):
+        steps = plan_route(pounds(750), "Senior Engineer")
+        self.assertEqual(
+            [(s[0], s[1]) for s in steps],
+            [(LINE_MANAGER, "Senior Engineer"),
+             (FINANCE, "Senior Finance Partner")],
+        )
+
+    def test_75k_adds_lead_engineer(self):
+        steps = plan_route(pounds(75_000), "Senior Engineer")
+        self.assertEqual(
+            [(s[0], s[1]) for s in steps],
+            [(LINE_MANAGER, "Senior Engineer"),
+             (BUSINESS_UNIT, "Lead Engineer"),
+             (FINANCE, "Senior Finance Partner")],
+        )
+
+    def test_300k_adds_chief_engineer_and_lead_finance_partner(self):
+        steps = plan_route(pounds(300_000), "Senior Engineer")
+        self.assertEqual(
+            [(s[0], s[1]) for s in steps],
+            [(LINE_MANAGER, "Senior Engineer"),
+             (BUSINESS_UNIT, "Chief/Head Engineer"),
+             (FINANCE, "Lead Finance Partner")],
+        )
+
+    def test_limit_is_inclusive(self):
+        steps = plan_route(pounds(20_000), "Senior Engineer")
+        self.assertNotIn(BUSINESS_UNIT, [s[0] for s in steps])
+
+    def test_just_over_limit_escalates(self):
+        steps = plan_route(pounds(20_000.01), "Senior Engineer")
+        self.assertEqual(steps[1][1], "Lead Engineer")
+
+    def test_over_1m_needs_director_and_deputy_director_finance(self):
+        steps = plan_route(pounds(2_000_000), "Senior Engineer")
+        self.assertEqual(steps[1][1], "Director")
+        self.assertEqual(steps[2][1], "Deputy Director (Finance)")
+
+    def test_senior_line_manager_needs_no_extra_approver(self):
+        steps = plan_route(pounds(75_000), "Lead Engineer")
+        self.assertEqual([s[0] for s in steps], [LINE_MANAGER, FINANCE])
+
+
+class DecisionTests(unittest.TestCase):
+    """Approve/reject against a throwaway database."""
+
+    def setUp(self):
+        fd, path = tempfile.mkstemp(suffix=".db")
+        os.close(fd)
+        self.db_path = Path(path)
+        self.original_path = db.DB_PATH
+        db.DB_PATH = self.db_path
+        db.init_db()
+        with db.get_conn() as conn:
+            self.users = {r["name"]: r["id"]
+                          for r in conn.execute("SELECT id, name FROM users")}
+
+    def tearDown(self):
+        db.DB_PATH = self.original_path
+        self.db_path.unlink()
+
+    def raise_request(self, price, qty=1):
+        return workflow.create_request(self.users["Alex Engineer"], {
+            "item_name": "Thing", "cost_centre": "INF-001",
+            "justification": "Needed", "unit_price": str(price),
+            "quantity": str(qty),
+        })
+
+    def status(self, request_id):
+        return workflow.get_request(request_id)[0]["status"]
+
+    def test_750_goes_to_self_purchase_after_approvals(self):
+        rid = self.raise_request(375, 2)
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        self.assertEqual(self.status(rid), workflow.AWAITING_FINANCE)
+        workflow.decide(rid, self.users["Sian Finance"], "approved")
+        self.assertEqual(self.status(rid), workflow.APPROVED_SELF_PURCHASE)
+
+    def test_300k_full_approval_chain_goes_to_procurement(self):
+        rid = self.raise_request(150_000, 2)
+        workflow.decide(rid, self.users["Sam Senior"], "approved")
+        self.assertEqual(self.status(rid), workflow.AWAITING_BUSINESS_UNIT)
+        workflow.decide(rid, self.users["Chris Chief"], "approved")
+        self.assertEqual(self.status(rid), workflow.AWAITING_FINANCE)
+        workflow.decide(rid, self.users["Leo Finance"], "approved")
+        self.assertEqual(self.status(rid), workflow.AWAITING_ORDER)
+
+    def test_wrong_person_cannot_approve(self):
+        rid = self.raise_request(150_000, 2)
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.decide(rid, self.users["Chris Chief"], "approved")
+
+    def test_reject_needs_reason_and_closes_request(self):
+        rid = self.raise_request(5_000)
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.decide(rid, self.users["Sam Senior"], "rejected", "")
+        workflow.decide(rid, self.users["Sam Senior"], "rejected", "Not needed")
+        self.assertEqual(self.status(rid), workflow.REJECTED)
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.decide(rid, self.users["Sian Finance"], "approved")
+
+
+if __name__ == "__main__":
+    unittest.main()
