@@ -8,7 +8,7 @@ A limit of None means "no upper limit".
 VAT_RATE = 20
 
 # Approval limits and the self-purchase threshold below are compared with the
-# total INCLUDING VAT (Jon's decision for R10, 2 Dec 2026).
+# total INCLUDING VAT (Jon's decisions for R10, 2 Dec 2026).
 
 # Purchases below this go to self-purchase instead of procurement
 # (they still need approval).

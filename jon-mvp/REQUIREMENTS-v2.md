@@ -285,7 +285,7 @@ show ex VAT, VAT (20%) and total, so that costs are clear and correct.
 **Questions** (these matter)
 1. **Do the approval limits apply ex VAT or inc VAT?** ✅ **Inc VAT** (Jon's decision).
 2. Does the £1,000 self-purchase threshold apply ex VAT or inc VAT?
-   *Built as inc VAT, to match the limits. To be confirmed.*
+   ✅ **Inc VAT** (Jon's decision).
 3. Are some items zero-rated or exempt (e.g. some services, training)? If
    so, VAT would be set per line. *Suggested: 20% on everything for now.*
 
@@ -436,4 +436,5 @@ session gets summarised.
 | 2 Dec, lunch | **Built R4 (live approval route preview)** on the new request form. 34 tests passing. |
 | 2 Dec, lunch | **Built R3 (send back for changes).** Approvers can send back with a comment; the requester edits and resubmits; the route is worked out again and approval restarts from the line manager; timeline keeps the history. Added a 'sent back' sample request (9 samples). 38 tests passing. |
 | 2 Dec, afternoon | **R10 decision (Jon):** approval limits and approver selection use the total **including VAT**. |
-| 2 Dec, afternoon | **Built R10 (VAT).** Prices entered ex VAT; form, request page and preview show subtotal, VAT @ 20% and total inc VAT; lists show total inc VAT; CSV has all three. Limits **and the £1,000 threshold** use the total inc VAT (threshold to be confirmed). 43 tests passing. |
+| 2 Dec, afternoon | **Built R10 (VAT).** Prices entered ex VAT; form, request page and preview show subtotal, VAT @ 20% and total inc VAT; lists show total inc VAT; CSV has all three. Limits **and the £1,000 threshold** use the total inc VAT. 43 tests passing. |
+| 2 Dec, afternoon | **Threshold decision (Jon):** the £1,000 self-purchase threshold also uses the total **including VAT**. |
