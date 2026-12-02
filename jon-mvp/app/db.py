@@ -41,8 +41,7 @@ CREATE TABLE IF NOT EXISTS request_lines (
     description      TEXT,
     unit_price_pence INTEGER NOT NULL,      -- ex VAT
     quantity         INTEGER NOT NULL,
-    line_total_pence INTEGER NOT NULL,      -- ex VAT
-    cost_centre      TEXT                   -- R6: who pays for this line
+    line_total_pence INTEGER NOT NULL       -- ex VAT
 );
 
 CREATE TABLE IF NOT EXISTS approvals (
@@ -163,12 +162,6 @@ def init_db():
             conn.execute("PRAGMA foreign_keys = ON")
             clear_uploads()
         conn.executescript(SCHEMA)
-        # R6: add the per-line cost centre to an older database (keeps its data)
-        line_cols = [r["name"] for r in conn.execute("PRAGMA table_info(request_lines)")]
-        if "cost_centre" not in line_cols:
-            conn.execute("ALTER TABLE request_lines ADD COLUMN cost_centre TEXT")
-            conn.execute("""UPDATE request_lines SET cost_centre =
-                (SELECT cost_centre FROM requests WHERE id = request_lines.request_id)""")
         seed_users(conn)
 
 

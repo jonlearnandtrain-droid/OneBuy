@@ -8,10 +8,10 @@ from datetime import datetime, timedelta
 from app import db, notifier, workflow
 
 
-def _line(line_type, item, price, qty=1, sku="", description="", cost_centre=""):
+def _line(line_type, item, price, qty=1, sku="", description=""):
     return {"line_type": line_type, "item_name": item, "sku": sku,
             "description": description, "unit_price": str(price),
-            "quantity": str(qty), "line_cost_centre": cost_centre}
+            "quantity": str(qty)}
 
 
 def _quote_pdf(supplier, lines, heading="QUOTATION (prices ex VAT)"):
@@ -68,8 +68,8 @@ SAMPLES = [
     ("Alex Engineer", "Server room refresh", "INF-001",
      "Replace end-of-life kit in server room 2",
      [_line("Hardware", "Rack server", 12500, 4, "SRV-2U", "2U, 256GB RAM"),
-      _line("Software", "Hypervisor licence", 1500, 8, "HV-ENT", "Per socket", "CUS-101"),
-      _line("Services", "Installation", 2400, 1, "", "Two engineers, one day", "CUS-102")],
+      _line("Software", "Hypervisor licence", 1500, 8, "HV-ENT", "Per socket"),
+      _line("Services", "Installation", 2400, 1, "", "Two engineers, one day")],
      []),  # waiting for Sam (line manager)
 
     ("Alex Engineer", "Replacement cordless drills", "INF-002",

@@ -7,7 +7,6 @@ Approval route (worked out when a request is submitted):
   3. Finance partner - the lowest finance role whose limit covers the total.
 Then: procurement (£1,000 and above) or self-purchase (under £1,000).
 """
-from collections import OrderedDict
 from decimal import Decimal, InvalidOperation
 
 from app import attachments, config, fraud, notifier
@@ -128,33 +127,6 @@ def vat_breakdown(subtotal_pence):
     return vat, subtotal_pence + vat
 
 
-def cost_centre_split(lines, vat_pence):
-    """R6: how much each cost centre pays, in the order they first appear.
-
-    lines: rows with cost_centre and line_total_pence (ex VAT).
-    VAT is shared in proportion to each centre's ex-VAT amount; any odd
-    penny from rounding goes to the biggest share, so the parts always add
-    up exactly to the request's VAT and total.
-    Returns a list of dicts: cost_centre, ex_vat, vat, total, percent.
-    """
-    parts = OrderedDict()
-    for l in lines:
-        parts[l["cost_centre"]] = parts.get(l["cost_centre"], 0) + l["line_total_pence"]
-    subtotal = sum(parts.values())
-    split = [{"cost_centre": cc, "ex_vat": ex,
-              "vat": (ex * vat_pence // subtotal) if subtotal else 0}
-             for cc, ex in parts.items()]
-    if split:
-        biggest = max(split, key=lambda s: s["ex_vat"])
-        biggest["vat"] += vat_pence - sum(s["vat"] for s in split)
-    for s in split:
-        s["total"] = s["ex_vat"] + s["vat"]
-        s["percent"] = round(100 * s["ex_vat"] / subtotal, 1) if subtotal else 0
-    if split and subtotal:  # percentages add up to exactly 100 too
-        biggest["percent"] = round(100 - sum(s["percent"] for s in split if s is not biggest), 1)
-    return split
-
-
 def route_for(total_pence):
     """'self' for purchases under the threshold (inc VAT), otherwise 'procurement'."""
     threshold = config.pounds_to_pence(config.SELF_PURCHASE_THRESHOLD)
@@ -192,7 +164,6 @@ def validate_lines(lines):
             "unit_price_pence": price,
             "quantity": qty,
             "line_total_pence": price * qty,
-            "cost_centre": _clean(line.get("line_cost_centre")),  # R6: blank = main one
         })
     if not clean:
         raise ValidationError("Add at least one item line")
@@ -288,19 +259,17 @@ def _validate_header(header):
             raise ValidationError("{} is required".format(label))
 
 
-def _save_lines_and_route(conn, request_id, requester_id, clean_lines, total,
-                          main_cost_centre):
-    """Save a request's lines and approval route (used on create and resubmit).
-    A line with no cost centre of its own is charged to the main one (R6)."""
+def _save_lines_and_route(conn, request_id, requester_id, clean_lines, total):
+    """Save a request's lines and approval route (used on create and resubmit)."""
     steps = resolve_route(conn, requester_id, total)
     for n, line in enumerate(clean_lines, start=1):
         conn.execute(
             """INSERT INTO request_lines (request_id, line_no, line_type,
                    item_name, sku, description, unit_price_pence, quantity,
-                   line_total_pence, cost_centre) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   line_total_pence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (request_id, n, line["line_type"], line["item_name"], line["sku"],
              line["description"], line["unit_price_pence"], line["quantity"],
-             line["line_total_pence"], line["cost_centre"] or main_cost_centre),
+             line["line_total_pence"]),
         )
     for order, (step_type, role, limit, approver_id) in enumerate(steps, start=1):
         conn.execute(
@@ -346,8 +315,7 @@ def create_request(requester_id, header, lines, files=None):
         request_id = cur.lastrowid
         conn.execute("UPDATE requests SET reference = ? WHERE id = ?",
                      ("OB-{:04d}".format(request_id), request_id))
-        _save_lines_and_route(conn, request_id, requester_id, clean_lines, total,
-                              _clean(header["cost_centre"]))
+        _save_lines_and_route(conn, request_id, requester_id, clean_lines, total)
         conn.execute(
             """INSERT INTO events (request_id, user_id, action, to_status)
                VALUES (?, ?, 'Request raised', ?)""",
@@ -397,8 +365,7 @@ def resubmit(request_id, user_id, header, lines, files=None, remove_ids=()):
             (_clean(header["title"]), _clean(header["cost_centre"]),
              _clean(header["justification"]), subtotal, vat, total,
              route_for(total), AWAITING_LINE_MANAGER, request_id))
-        _save_lines_and_route(conn, request_id, user_id, clean_lines, total,
-                              _clean(header["cost_centre"]))
+        _save_lines_and_route(conn, request_id, user_id, clean_lines, total)
         note = "" if total == old_total else \
             "Total (inc VAT) changed from £{:,.2f} to £{:,.2f}".format(
                 old_total / 100, total / 100)
@@ -714,9 +681,9 @@ def waiting_for(user_id):
 
 
 CSV_HEADERS = [
-    "Reference", "Raised", "Requester", "Title", "Main cost centre", "Justification",
+    "Reference", "Raised", "Requester", "Title", "Cost centre", "Justification",
     "Route", "Status", "PO number", "Supplier", "Expected delivery",
-    "Line", "Line cost centre", "Type", "Item", "SKU / part no.", "Description",
+    "Line", "Type", "Item", "SKU / part no.", "Description",
     "Price per unit ex VAT (£)", "Quantity", "Line total ex VAT (£)",
     "Request subtotal ex VAT (£)", "Request VAT (£)", "Request total inc VAT (£)",
     "Approvals",
@@ -753,7 +720,7 @@ def export_csv(requester_id=None):
             ]
             for l in _lines(conn, r["id"]):
                 writer.writerow([_csv_safe(v) for v in header + [
-                    l["line_no"], l["cost_centre"], l["line_type"], l["item_name"], l["sku"],
+                    l["line_no"], l["line_type"], l["item_name"], l["sku"],
                     l["description"], "{:.2f}".format(l["unit_price_pence"] / 100),
                     l["quantity"], "{:.2f}".format(l["line_total_pence"] / 100),
                     "{:.2f}".format(r["subtotal_pence"] / 100),
@@ -767,15 +734,6 @@ def _lines(conn, request_id):
     return conn.execute(
         "SELECT * FROM request_lines WHERE request_id = ? ORDER BY line_no",
         (request_id,)).fetchall()
-
-
-def known_cost_centres():
-    """R6: every cost centre used so far, for suggestions on the form."""
-    with get_conn() as conn:
-        return [r[0] for r in conn.execute(
-            """SELECT cost_centre FROM requests UNION
-               SELECT cost_centre FROM request_lines WHERE cost_centre IS NOT NULL
-               ORDER BY 1""")]
 
 
 def get_lines(request_id):
