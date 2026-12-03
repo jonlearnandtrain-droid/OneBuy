@@ -87,10 +87,20 @@ shorten the styling sentence in theme one.
 
 ## Slides
 
-Not needed, because the demo is the visual. If you want something on screen
-while you talk, use one static slide with four figures:
+Six slides, one per part of the script. The script for each slide is in its
+speaker notes. The deck is a private claude.ai artifact ("OneBuy playback"),
+which can be downloaded as PowerPoint or PDF.
 
-**8–10 hours · about 110 prompts · 27% of a week's Pro allowance · 148 tests · 33 NCSC principles reviewed**
+| Slide | Show it when you say | Time |
+|---|---|---|
+| 1. Blank page to a secured, tested app in a day | "Two days ago I had a blank page…" | 0:00 |
+| 2. Faster and cheaper than I expected (8–10 hours, 27%, 112 prompts) | "First, speed and cost…" | 0:15 |
+| 3. Quality wasn't a phase at the end (148 tests, WCAG 2.2 AA) | "Second, quality wasn't a phase…" | 0:50 |
+| 4. Security: ask the right question (33 principles, two catches) | "Third, security came from asking…" | 1:20 |
+| 5. Trust was earned, not assumed (what caught things, prompts by type) | "Which brings me to trust…" | 1:55 |
+| 6. The skill isn't coding any more. It's asking and checking. | "So my takeaway…", then switch to the app | 2:30 |
+
+Leave slide 6 on screen while you start the tests, then switch to the app.
 
 ## Where the figures come from
 
