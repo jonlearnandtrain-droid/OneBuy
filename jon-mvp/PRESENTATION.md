@@ -32,8 +32,8 @@ shorten the styling sentence in theme one.
 > infrastructure engineer, not a developer, so rather than show you
 > features, I want to share what surprised me.
 >
-> **First, speed and cost.** Blank page to what you'll see in about eight to
-> ten hours. And the whole build used about a quarter of one week's
+> **First, speed and cost.** Blank page to what you'll see in about seven hours of hands-on time,
+> spread across one day. And the whole build used about a quarter of one week's
 > allowance on a standard Pro plan. I'd assumed something this size would
 > burn through far more. That speed changed what I was willing to try. I
 > pointed Claude at a website whose look I liked and said "make it feel like
@@ -94,7 +94,7 @@ which can be downloaded as PowerPoint or PDF.
 | Slide | Show it when you say | Time |
 |---|---|---|
 | 1. Blank page to a secured, tested app in a day | "Two days ago I had a blank page…" | 0:00 |
-| 2. Faster and cheaper than I expected (8–10 hours, 27%) | "First, speed and cost…" | 0:15 |
+| 2. Faster and cheaper than I expected (about 7 hours, 27%) | "First, speed and cost…" | 0:15 |
 | 3. Quality wasn't a phase at the end (148 tests, WCAG 2.2 AA) | "Second, quality wasn't a phase…" | 0:50 |
 | 4. Security: ask the right question (33 principles, two catches) | "Third, security came from asking…" | 1:15 |
 | 5. Trust was earned, not assumed (what caught things, prompts by type) | "Which brings me to trust…" | 1:50 |
@@ -106,7 +106,7 @@ Leave slide 6 on screen while you start the tests, then switch to the app.
 
 | Figure | Source |
 |---|---|
-| 8–10 hours | Jon's estimate, from a blank page to the current app |
+| About 7 hours | This session's logs: about 6¾ hours of active time building the app, 10:30–23:03 on 2 Dec, counting gaps over 15 minutes as breaks (about 9 hours if only gaps over 30 minutes count). Docs and presentation took about another 1 hour 10 minutes. |
 | 27% of a week's allowance | The Claude Pro usage card. The week reset at 06:00 on 2 Dec, before the build started. It may include a little other use of Claude. |
 | About 670,000 tokens written by Claude | The session logs for this project |
 | 148 tests | `tests/` (see the file table in the README) |
