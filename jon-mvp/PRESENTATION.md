@@ -7,9 +7,9 @@ not a tour of the app.
 ## Before you start
 
 - [ ] Start the app in demo mode:
-      `ONEBUY_DEMO=1 .venv/bin/uvicorn app.main:app --reload`
+      `cd ~/OneBuy/jon-mvp && ONEBUY_DEMO=1 .venv/bin/uvicorn app.main:app --reload`
 - [ ] In the app, go to **Setup** and choose **Load sample data**.
-- [ ] Open a second terminal tab in `jon-mvp`, ready to run the tests.
+- [ ] Open a second terminal tab and run `cd ~/OneBuy/jon-mvp`, ready for the tests (the command fails from `~/OneBuy`).
 - [ ] Open the GitHub repo in a browser tab (this is the backup if the app fails).
 - [ ] Have screenshots of each demo step, or a recording, ready to show.
 - [ ] Rehearse once with a timer.
@@ -69,7 +69,7 @@ shorten the styling sentence in theme one.
 
 | Time | Do | Say |
 |---|---|---|
-| 0:00 | In the terminal, run `.venv/bin/python -m unittest` (it takes about 65 seconds) | "That's all 148 tests running. We'll come back to it." |
+| 0:00 | In the terminal, run `cd ~/OneBuy/jon-mvp && .venv/bin/python -m unittest` (it takes about 65 seconds) | "That's all 148 tests running. We'll come back to it." |
 | 0:10 | One-click sign in as **Alex Engineer** | "Alex only sees his own requests. That was a security fix, not part of the original brief." |
 | 0:25 | **New request**: add an item at £900 and watch the route preview, then raise the quantity | "The approval route updates as I type. Once the total including VAT passes £1,000, it goes to procurement and gains approvers." |
 | 0:55 | Sign out, one-click sign in as **Drew Director** | "Same app, different view. Oversight roles see everything, including Metrics." |
