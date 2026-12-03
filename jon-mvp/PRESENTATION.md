@@ -19,7 +19,7 @@ not a tour of the app.
 | Time | What | Notes |
 |---|---|---|
 | 0:00–0:15 | Opening line | App already running, sample data loaded |
-| 0:15–2:40 | Journey script (4 themes) | Spoken, no slides |
+| 0:15–2:40 | Journey script (4 themes) | Slides 1–6, see the Slides table |
 | 2:40–4:40 | Live demo | Start the tests first, come back to them at the end |
 | 4:40–5:00 | One-line takeaway | Hand over to questions |
 
@@ -57,7 +57,7 @@ shorten the styling sentence in theme one.
 > code, but that trust was earned, not assumed. The tests, the reviews and
 > my own eyes all caught things. I spotted an icon showing a raw code
 > instead of an arrow. My job shifted from writing code to deciding what I
-> wanted, asking good questions and checking the answers. I sent about 110
+> wanted, asking good questions and checking the answers. I sent 112
 > prompts in total. Half were two- or three-word go-aheads like "Push now".
 > The ones that mattered were the questions and the business detail:
 > approval limits, who approves what, and "is this too complicated?"
@@ -94,10 +94,10 @@ which can be downloaded as PowerPoint or PDF.
 | Slide | Show it when you say | Time |
 |---|---|---|
 | 1. Blank page to a secured, tested app in a day | "Two days ago I had a blank page…" | 0:00 |
-| 2. Faster and cheaper than I expected (8–10 hours, 27%, 112 prompts) | "First, speed and cost…" | 0:15 |
+| 2. Faster and cheaper than I expected (8–10 hours, 27%) | "First, speed and cost…" | 0:15 |
 | 3. Quality wasn't a phase at the end (148 tests, WCAG 2.2 AA) | "Second, quality wasn't a phase…" | 0:50 |
-| 4. Security: ask the right question (33 principles, two catches) | "Third, security came from asking…" | 1:20 |
-| 5. Trust was earned, not assumed (what caught things, prompts by type) | "Which brings me to trust…" | 1:55 |
+| 4. Security: ask the right question (33 principles, two catches) | "Third, security came from asking…" | 1:15 |
+| 5. Trust was earned, not assumed (what caught things, prompts by type) | "Which brings me to trust…" | 1:50 |
 | 6. The skill isn't coding any more. It's asking and checking. | "So my takeaway…", then switch to the app | 2:30 |
 
 Leave slide 6 on screen while you start the tests, then switch to the app.
@@ -111,7 +111,7 @@ Leave slide 6 on screen while you start the tests, then switch to the app.
 | About 670,000 tokens written by Claude | The session logs for this project |
 | 148 tests | `tests/` (see the file table in the README) |
 | 33 NCSC principles | [NCSC-REVIEW.md](NCSC-REVIEW.md) |
-| About 110 prompts | `jon's prompts.md` (kept out of git): 112 typed by Jon, not counting automatic entries such as agent reports |
+| 112 prompts | `jon's prompts.md` (kept out of git): 112 typed by Jon, not counting automatic entries such as agent reports |
 | Issues found and fixed | [SECURITY.md](SECURITY.md), [ACCESSIBILITY.md](ACCESSIBILITY.md) and the git history |
 
 ## The prompts I used
