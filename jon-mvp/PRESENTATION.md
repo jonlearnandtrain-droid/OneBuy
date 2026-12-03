@@ -47,20 +47,20 @@ shorten the styling sentence in theme one.
 >
 > **Third, security came from asking the right question.** I asked how the
 > app measured up against the NCSC's Secure by Design principles. It worked
-> through all 33 and gave me a prioritised list. Separate security reviews
-> found real problems. Fraud alerts were being sent to the person under
-> suspicion. And any signed-in user could see every request just by
-> changing the number in the address bar. Both are fixed, and both now have
-> tests.
+> through all 33 and gave me a prioritised list. A security review found
+> fraud alerts were being sent to the person under suspicion. And when I
+> asked "should Alex really be able to see everyone's requests?", the
+> answer was no: anyone could see every request just by changing the number
+> in the address bar. Both are fixed, and both now have tests.
 >
 > **Which brings me to trust.** I've ended up trusting Claude to write the
 > code, but that trust was earned, not assumed. The tests, the reviews and
 > my own eyes all caught things. I spotted an icon showing a raw code
 > instead of an arrow. My job shifted from writing code to deciding what I
-> wanted, asking good questions and checking the answers. At one point I
-> built charging one request to several cost centres. When I realised each
-> one would need its own finance approver, I reverted it in minutes, and the
-> reason is written down as a decision record.
+> wanted, asking good questions and checking the answers. I sent about 110
+> prompts in total. Half were two- or three-word go-aheads like "Push now".
+> The ones that mattered were the questions and the business detail:
+> approval limits, who approves what, and "is this too complicated?"
 >
 > So my takeaway: the skill isn't coding any more. It's asking and
 > checking. Let me show you.
@@ -90,7 +90,7 @@ shorten the styling sentence in theme one.
 Not needed, because the demo is the visual. If you want something on screen
 while you talk, use one static slide with four figures:
 
-**8–10 hours · 27% of a week's Pro allowance · 148 tests · 33 NCSC principles reviewed**
+**8–10 hours · about 110 prompts · 27% of a week's Pro allowance · 148 tests · 33 NCSC principles reviewed**
 
 ## Where the figures come from
 
@@ -101,7 +101,29 @@ while you talk, use one static slide with four figures:
 | About 670,000 tokens written by Claude | The session logs for this project |
 | 148 tests | `tests/` (see the file table in the README) |
 | 33 NCSC principles | [NCSC-REVIEW.md](NCSC-REVIEW.md) |
+| About 110 prompts | `jon's prompts.md` (kept out of git): 112 typed by Jon, not counting automatic entries such as agent reports |
 | Issues found and fixed | [SECURITY.md](SECURITY.md), [ACCESSIBILITY.md](ACCESSIBILITY.md) and the git history |
+
+## The prompts I used
+
+From `jon's prompts.md`: 112 prompts typed by me between 10:27 on 2 Dec and
+00:18 on 3 Dec. Automatic entries such as agent reports and terminal output
+are left out. The file itself stays out of git.
+
+| Type | Count | Examples |
+|---|---|---|
+| Go-aheads ("Push now", "Commit and start 5", "Yes, build it", "run it as is") | 55 | "Push now" alone: 19 times |
+| Questions to learn or decide | 19 | "what is autocompact?", "is it best practice to commit now?", "does the app log you out after a period of inactivity?" |
+| New features and requirements | 16 | The R2–R14 list, "lets build real logins now", Apple-style theme |
+| Business context and decisions | 12 | Approval limits and roles, "limit is after VAT", dropping per-line cost centres |
+| Security and review requests | 5 | "/security-review", NCSC principles, "should all users see all requests?" |
+| Bugs I spotted | 2 | The OB-0009 icon, the test command failing from the wrong folder |
+| Documentation and presentation | 3 | Architecture docs, these notes |
+
+I used my /sharpen skill 4 times, for the biggest asks: the first MVP plan,
+the R2–R14 requirements, the architecture docs and this presentation.
+
+The counts are my own grouping, so treat them as approximate.
 
 ## About the audience (inferred)
 
